@@ -655,6 +655,15 @@ STR_GRAPH_TOWN_RANGE_PRODUCED                                   :Produzéiert
 STR_GRAPH_TOWN_RANGE_TRANSPORTED                                :Transportéiert
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Geliwwert
 
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :Akzeptéiert
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :Schalt d'Grafik em fir d'Wueren déi vun deser Statioun akzeptéiert ginn
+STR_GRAPH_STATION_RANGE_WAITING                                 :Warden
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :Schalt d'Grafik em fir d'Wueren déi op deser Statioun warden
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :Liwwerung
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :Schalt d'Grafik em fir d'Wueren déi vun deser Statioun geliwwert ginn
+STR_GRAPH_STATION_RANGE_LOST                                    :Verluer
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :Schalt d'Grafik em fir d'Wueren déi op deser Statioun verluer goufen
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Weis detailléiert Leeschtungsastellungen
 
 # Graph key window
@@ -711,23 +720,6 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Total Pu
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Jazz Jukebox
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}All
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Ale Stil
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Neie Stil
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Ezy Street
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Benotzerdéf. 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Benotzerdéf. 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Musikvolume
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Volume vun den Effekter
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Keng Musik verfügbar
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}"{STRING}"
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Nummer
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Titel
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Shuffle
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Programm
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Sprang op d'Stéck firdrun vun der Selektioun
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Sprang op dat nächst Stéck vun der Selektioun
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Stop d'Musik
@@ -744,10 +736,6 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Weis d'F
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Musik-Programm - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} "{STRING}"
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Lidder Index
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Programm - '{STRING}'
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Läschen
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Set wiesselen
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}De gewielte Program reseten (nëmmen Benotzerdéf.1 oder Benotzerdéf.2)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Wiessel d'Musikselektioun op en anert installéiert Set
@@ -1616,6 +1604,7 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Wiel d'Héicht 
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Industriedicht: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Definéiert wéivill Industrien generéiert sollen ginn an wéivill der während dem Spill sollen behalen ginn.
 
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Maximal Distanz vum Kaarterand bis zu enger Uelegindustrie: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Limitéiert wéi wäit vum Bord Uelegraffinerien an Buerinsele dierfe gebaut ginn. Op Inselkaarten garantéiert dest dass se um Rand gebaut ginn. Op Kaarten mat méi wéi 256 Felder, gett dese Wert skaléiert
 
@@ -1937,8 +1926,8 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Weis d'Zeitung 
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Grënnung vun enger Industrie: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Weis d'Zeitung wann eng nei Industrie opmécht
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Industrie gëtt zougemaach: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Weis d'Zeitung wann eng Industrie zoumécht
+
+
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Wiertschaftsännerungen: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Weis d'Zeitung iwwert d'global Wiertschaft
@@ -3914,6 +3903,7 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Weis d'S
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Liwwerung pro Mount a lokal Bewertung:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Liwwerung pro Minut a lokal Bewertung:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Gruppéier no
 STR_STATION_VIEW_WAITING_STATION                                :Statioun: Waardend

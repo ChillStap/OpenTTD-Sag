@@ -664,6 +664,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :이 도시에�
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :수송됨
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :이 도시로 수송된 화물양 그래프를 표시하거나 숨깁니다
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - 화물 그래프
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :받음
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :이 역에서 받는 화물의 그래프를 표시하거나 숨깁니다
+STR_GRAPH_STATION_RANGE_WAITING                                 :대기 중
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :이 역에서 대기 중인 화물의 그래프를 표시하거나 숨깁니다
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :공급
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :이 역에서 공급하는 화물의 그래프를 표시하거나 숨깁니다
+STR_GRAPH_STATION_RANGE_LOST                                    :손실
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :이 역에서 손실된 화물의 그래프를 표시하거나 숨깁니다
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}상세 성취도를 봅니다.
 
 # Graph key window
@@ -720,23 +730,6 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}위 항�
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}재즈 주크박스
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}모두
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}고전 스타일
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}뉴 스타일
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}이지 스트릿
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}사용자 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}사용자 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}음량
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}효과 음량
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}사용 가능한 음악 없음
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}"{STRING}"
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}트랙
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}제목
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}무작위
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}프로그램
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}이전 트랙으로 건너뛰기
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}다음 트랙으로 건너뛰기
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}배경 음악 중지
@@ -753,10 +746,6 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}배경 �
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}음악 프로그램 - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} "{STRING}"
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}음악 목록
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}프로그램 - '{STRING}'
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}초기화
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}세트 변경
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}현재 배경 음악 프로그램을 초기화합니다. (사용자1, 사용자2에서만 선택 가능)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}배경 음악 세트를 이미 설치된 다른 세트로 변경합니다.
@@ -1091,7 +1080,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :현재 드라�
 STR_GAME_OPTIONS_INTERFACE                                      :인터페이스
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :인터페이스 크기
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :인터페이스 크기를 설정하려면 슬라이더를 드래그하세요. CTRL+드래그하면 미세 조정이 가능합니다
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :인터페이스 크기를 설정하려면 슬라이더를 드래그하세요. 창 크기를 넘을 수는 없습니다. CTRL+드래그하면 미세 조정이 가능합니다
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :크기 자동 탐지
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :인터페이스 크기를 자동으로 탐지하려면 이 설정을 켜세요
 
@@ -1625,6 +1614,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :지형의 언�
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :산업시설 수: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :게임을 플레이하는 동안 얼마나 많은 산업시설이 생성되고 유지되어야 할 지를 설정합니다.
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :1차 산업시설만 생성: {STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :이 설정을 켜면, 지도 생성 및 게임 플레이 중에는 1차 산업시설만 생성됩니다.
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :석유 관련 산업시설의 최대 건설 범위: 지도 맨 끝에서부터 {STRING} 이내
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :정유 공장과 유전이 맵 가장자리에서 얼마나 멀리 떨어진 곳까지 건설될 수 있는지를 나타냅니다. 섬 맵에서는 이 설정을 이용해서 해당 산업시설이 해안에 가까이 있도록 조정할 수 있습니다. 256칸보다 큰 맵의 경우에는 이 값은 더 크게 조정됩니다
 
@@ -1949,8 +1941,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :새로운 회�
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :산업시설 건설: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :새로운 산업시설이 건설되면 메시지로 알려줍니다
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :산업시설 폐쇄: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :산업시설이 폐쇄될 때 메시지로 알려줍니다
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :내 회사가 이용 중인 산업시설의 폐쇄: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :내 회사가 이용하는 산업시설이 폐쇄하면 메시지로 알려줍니다
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :경쟁사가 이용 중인 산업시설의 폐쇄: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :경쟁사가 이용하는 산업시설이 폐쇄하면 메시지로 알려줍니다
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :아무도 이용하지 않는 산업시설의 폐쇄: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :아무도 이용하지 않는 산업시설이 폐쇄하면 메시지로 알려줍니다
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :경제 변화: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :경제에 거시적인 변화가 생기면 뉴스 메시지로 알려줍니다
@@ -3935,6 +3933,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}역의 �
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}1개월당 공급량 및 지역 당국 등급:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}분당 공급량 및 지역 당국 등급:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
+STR_STATION_VIEW_GRAPH                                          :그래프
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :역의 화물 이력 그래프를 보여줍니다
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}그룹화
 STR_STATION_VIEW_WAITING_STATION                                :역: 대기

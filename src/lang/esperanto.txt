@@ -751,6 +751,7 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Baskuligi diagr
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Liverita
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Baskuligi diagramon de ŝarĝoj, liverataj al tiu ĉi urbo
 
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Montri detalaj rendimentpritaksoj
 
 # Graph key window
@@ -807,23 +808,6 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Entuta p
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Ĵaza diskogurdo
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Ĉiu
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Malnovstile
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Novstile
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Facila strato
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Propra 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Propra 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Muzika laŭteco
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Sonefekta laŭteco
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Mankas muziko
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}"{STRING}"
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Numero
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Titolo
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Miksu
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Programo
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Salti al malsekva muzikaĵo
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Salti al sekva muzikaĵo
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Finu muzikludadon
@@ -840,10 +824,6 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Montri m
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Muzikprogramo - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} "{STRING}"
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Numera Indekso
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Programo - '{STRING}'
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Viŝu
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Ŝanĝi muzikaron
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Viŝu nunan programon (nur propran)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Ŝanĝi muzikan elekton al alia instalita aro
@@ -1715,6 +1695,7 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Elektu la altec
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Denseco de industriejoj: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Agordu, kiom da entreprenoj estu generitaj, kaj kiu nivelo estu tenata dum la ludo
 
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Maksimuma distanco de la maprando por olea industrio: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Limigi, kiom for de la eĝo de la mapo konstrueblas olerafinejoj kaj oleplatformoj. Ĉe insulaj mapoj, tio certigas, ke ili estos proksime de la bordo. Ĉe mapoj pli grandaj ol 256 landkvadratoj, tiu ĉi agordo estos laŭskale grandigita
 
@@ -2041,8 +2022,8 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Montri gazetan 
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Malfermiĝo de entreprenoj: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Montri gazetan anoncon kiam entrepreno malfermiĝas
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Fermiĝo de entreprenoj: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Montri gazetan anoncon kiam entrepreno fermiĝas
+
+
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Ekonomiaj ŝanĝoj: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Montri gazetan anoncon pri tutmondaj ekonomiaj ŝanĝoj
@@ -4029,6 +4010,7 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Montri s
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Provizado po monato kaj lokaj taksoj:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Provizado po minuto kaj lokaj taksoj:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Grupigi laŭ
 STR_STATION_VIEW_WAITING_STATION                                :Stacio: Atendanta

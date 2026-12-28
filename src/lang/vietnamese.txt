@@ -663,6 +663,7 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Bật/tắt đ�
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Đã vận chuyển
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Bật/tắt đồ thị hàng hóa được vận chuyển tới thị trấn này
 
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Hiện chi tiết đánh giá chỉ số năng suất
 
 # Graph key window
@@ -719,23 +720,6 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Tổng �
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Máy Nhạc Jazz
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Tất cả
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Kiểu Cũ
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Kiểu Mới
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Đường Phố
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Tự Chọn 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Tự Chọn 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Âm Lượng
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Hiệu Ứng Tiếng
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Không sẵn có nhạc nền
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}"{STRING}"
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Bài Nhạc
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Tên
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Ngẫu Nhiên
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Chương trình
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Đến bài trước đó trong danh sách chọn
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Đến bài tiếp theo trong danh sách chọn
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Dừng chơi nhạc
@@ -752,10 +736,6 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Hiện c
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Danh sách nhạc - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} "{STRING}"
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Bảng Bài Nhạc
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Chương Trình - '{STRING}'
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Xóa
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Tập danh sách thay đổi
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Xóa chương trình đang chọn ("Tự chọn 1" và "Tự chọn 2")
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Thay đổi lựa chọn danh sách nhạc khác
@@ -1624,6 +1604,7 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Chọn độ ca
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Mật độ nhà máy: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Thiết lập số nhà máy sẽ được tạo ra và mức độ dùy trì trong ván chơi
 
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Khoảng cách tối đa từ lề bản đồ tới nhà máy lọc dầu: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Giới hạn bao xa tính từ rìa bản đò tới nhà máy hóa dầu và dàn khoan dầu có thể xây. Trên các bản đồ đảo thì tương ứng là ven biển. Với bản đồ lớn 256 ô, thì giá trị này được nhân tỉ lệ lên
 
@@ -1948,8 +1929,8 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Hiển thị ti
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Nhà máy mới mở: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Hiển thị tin tức khi có nhà máy mới khai trương
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Nhà máy đóng cửa: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Hiển thị tin tức khi có nhà máy đóng cửa
+
+
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Những thay đổi của nền kinh tế: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Hiển thị tin tức về sự thay đổi tình hình kinh tế chung
@@ -3934,6 +3915,7 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Hiện u
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Nguồn cung mỗi tháng và tín nhiệm địa phương:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Nguồn cung cấp mỗi phút và tín nhiệm địa phương:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Nhóm bằng
 STR_STATION_VIEW_WAITING_STATION                                :Nhà ga: chờ đợi

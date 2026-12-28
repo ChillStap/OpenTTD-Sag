@@ -1042,6 +1042,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Przełącz wyś
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Dostarczony
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Przełącz wyświetlanie wykresu ładunku dostarczonego do tego miasta
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - Historia Ładunków
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :Zaakceptowany
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :Przełącz wyświetlanie wykresu ładunku zaakceptowanego na tej stacji
+STR_GRAPH_STATION_RANGE_WAITING                                 :Czekający
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :Przełącz wyświetlanie wykresu ładunku czekającego na tej stacji
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :Dostępny
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :Przełącz wyświetlanie wykresu ładunku dostępnego na tej stacji
+STR_GRAPH_STATION_RANGE_LOST                                    :Zmarnowany
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :Przełącz wyświetlanie wykresu ładunku zmarnowanego na tej stacji
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Pokaż szczegóły oceny wydajności
 
 # Graph key window
@@ -1098,23 +1108,23 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Suma prz
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Szafa Grająca
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Wszystko
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Stary styl
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Nowy styl
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Ezy Street
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Własny 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Własny 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Głośność muzyki
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Głośność efektów
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Brak dostępnej muzyki
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}„{STRING}”
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Ścieżka
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Tytuł
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Losowo
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Program
+STR_MUSIC_PLAYLIST_ALL                                          :{BLACK}Wszystko
+STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{BLACK}Stary styl
+STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{BLACK}Nowy styl
+STR_MUSIC_PLAYLIST_EZY_STREET                                   :{BLACK}Ezy Street
+STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{BLACK}Własny 1
+STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{BLACK}Własny 2
+STR_MUSIC_MUSIC_VOLUME                                          :{BLACK}Głośność muzyki
+STR_MUSIC_EFFECTS_VOLUME                                        :{BLACK}Głośność efektów
+STR_MUSIC_TRACK_NONE                                            :{DKGREEN}--
+STR_MUSIC_TRACK_DIGIT                                           :{DKGREEN}{ZEROFILL_NUM}
+STR_MUSIC_TITLE_NONE                                            :{DKGREEN}------
+STR_MUSIC_TITLE_NOMUSIC                                         :{DKGREEN}Brak dostępnej muzyki
+STR_MUSIC_TITLE_NAME                                            :{DKGREEN}„{STRING}”
+STR_MUSIC_TRACK                                                 :{BLACK}Ścieżka
+STR_MUSIC_XTITLE                                                :{BLACK}Tytuł
+STR_MUSIC_SHUFFLE                                               :{BLACK}Losowo
+STR_MUSIC_PROGRAM                                               :{BLACK}Program
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Przejdź do następnej ścieżki
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Przejdź do następnej ścieżki
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Zatrzymaj muzykę
@@ -1131,10 +1141,10 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Pokaż o
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Program muzyczny - „{STRING}”
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} „{STRING}”
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Wykaz ścieżek
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Program - „{STRING}”
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Wyczyść
+STR_PLAYLIST_TRACK_NAME                                         :{LTBLUE}{ZEROFILL_NUM} „{STRING}”
+STR_PLAYLIST_TRACK_INDEX                                        :{BLACK}Wykaz ścieżek
+STR_PLAYLIST_PROGRAM                                            :{BLACK}Program - „{STRING}”
+STR_PLAYLIST_CLEAR                                              :{BLACK}Wyczyść
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Zmień zestaw
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Wyczyść obecny program (tylko Wlasny1 lub Wlasny2)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Zmień wybór muzyki na następny zainstalowany zestaw
@@ -1470,7 +1480,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :Bieżący stero
 STR_GAME_OPTIONS_INTERFACE                                      :Interfejs
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :Rozmiar interfejsu
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Przeciągnij suwak, aby ustawić rozmiar interfejsu. Przeciągnij z użyciem Ctrl, aby uzyskać płynną regulację
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Przeciągnij suwak, aby ustawić rozmiar interfejsu. Zakres jest ograniczony przez wymiary okna gry. Przeciągnij z użyciem Ctrl, aby uzyskać płynną regulację
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :Wykryj rozmiar automatycznie
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :Włącz, aby rozmiar interfejsu był wykrywany automatycznie
 
@@ -2004,6 +2014,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Wybierz wysoko�
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Liczba przedsiębiorstw: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Określa liczbę przedsiębiorstw na początku i w trakcie gry
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :Generuj wyłącznie sektor pierwotny: {STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :Jeśli włączone, podczas tworzenia mapy i rozgrywki generowane są wyłącznie przedsiębiorstwa z sektora pierwotnego.
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Maksymalna odległość rafinerii i platform wiertniczych od krawędzi mapy: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Limit odległości rafinerii i platform wiertniczych od krawędzi mapy. Na mapach wyspiarskich wartość ta umożliwia budowanie ich w pobliżu wybrzeża. Na mapach większych niż 256 pól wartość ta jest odpowiednio zwiększana
 
@@ -2328,8 +2341,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Wyświetl wiado
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Otwarcie przedsiębiorstw: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Wyświetl wiadomość w gazecie, gdy powstaje nowe przedsiębiorstwo
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Zamknięcie przedsiębiorstw: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Wyświetl wiadomość w gazecie kiedy przedsiębiorstwa są likwidowane
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :Zamykanie przedsiębiorstw obsługiwanych przez twoją firmę: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :Wyświetl wiadomość w gazecie, gdy zamykane jest przedsiębiorstwo obsługiwane przez twoją firmę
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :Zamykanie przedsiębiorstw obsługiwanych przez przeciwników: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :Wyświetl wiadomość w gazecie, gdy zamykane jest przedsiębiorstwo obsługiwane przez konkurencyjną firmę
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :Zamykanie przedsiębiorstw nieobsługiwanych przez żadną firmę: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :Wyświetl wiadomość w gazecie, gdy zamykane jest przedsiębiorstwo nieobsługiwane przez żadną firmę
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Zmiany ekonomiczne: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Wyświetl wiadomość w gazecie o globalnych zmianach w ekonomii
@@ -4314,6 +4333,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Pokaż o
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Miesięczna dostawa i lokalna ocena:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Dostawa w ciągu minuty i lokalna ocena:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
+STR_STATION_VIEW_GRAPH                                          :Wykres
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :Wyświetl na wykresie historię stanu ładunków na tej stacji
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Grupuj według
 STR_STATION_VIEW_WAITING_STATION                                :Stacja: W oczekiwaniu

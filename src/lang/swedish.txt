@@ -663,6 +663,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Slå på/av gra
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Levererad
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Slå på/av grafen för leverans av gods till denna stad
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - Godshistorik
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :Accepterad
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :Slå på/av grafen över gods som accepteras av denna station
+STR_GRAPH_STATION_RANGE_WAITING                                 :Väntande
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :Slå på/av grafen över gods som väntar på denna station
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :Tillgång
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :Slå på/av grafen över godstillgång för denna station
+STR_GRAPH_STATION_RANGE_LOST                                    :Förlorat
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :Slå på/av grafen över förlorat gods vid denna station
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Visa detaljerad prestationsgradering
 
 # Graph key window
@@ -719,23 +729,23 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Totalt a
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Jazz Jukebox
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Alla
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Gammaldags
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Modern
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Ezy Street
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Personlig 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Personlig 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Musikvolym
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Effektvolym
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Ingen musik tillgänglig
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}"{STRING}"
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Spår
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Titel
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Slumpa
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Spellista
+STR_MUSIC_PLAYLIST_ALL                                          :{BLACK}Alla
+STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{BLACK}Gammaldags
+STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{BLACK}Modern
+STR_MUSIC_PLAYLIST_EZY_STREET                                   :{BLACK}Ezy Street
+STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{BLACK}Personlig 1
+STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{BLACK}Personlig 2
+STR_MUSIC_MUSIC_VOLUME                                          :{BLACK}Musikvolym
+STR_MUSIC_EFFECTS_VOLUME                                        :{BLACK}Effektvolym
+STR_MUSIC_TRACK_NONE                                            :{DKGREEN}--
+STR_MUSIC_TRACK_DIGIT                                           :{DKGREEN}{ZEROFILL_NUM}
+STR_MUSIC_TITLE_NONE                                            :{DKGREEN}------
+STR_MUSIC_TITLE_NOMUSIC                                         :{DKGREEN}Ingen musik tillgänglig
+STR_MUSIC_TITLE_NAME                                            :{DKGREEN}"{STRING}"
+STR_MUSIC_TRACK                                                 :{BLACK}Spår
+STR_MUSIC_XTITLE                                                :{BLACK}Titel
+STR_MUSIC_SHUFFLE                                               :{BLACK}Slumpa
+STR_MUSIC_PROGRAM                                               :{BLACK}Spellista
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Byt till föregående spår
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Byt till nästa spår
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Sluta spela musik
@@ -752,10 +762,10 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Visa fö
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Musikprogram - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} "{STRING}"
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Spårindex
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Spellista - '{STRING}'
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Töm
+STR_PLAYLIST_TRACK_NAME                                         :{LTBLUE}{ZEROFILL_NUM} "{STRING}"
+STR_PLAYLIST_TRACK_INDEX                                        :{BLACK}Spårindex
+STR_PLAYLIST_PROGRAM                                            :{BLACK}Spellista - '{STRING}'
+STR_PLAYLIST_CLEAR                                              :{BLACK}Töm
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Byt samling
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Töm aktuell spellista (enbart Personlig1 eller Personlig2)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Ändra musikvalet till en annan installerad samling
@@ -1090,7 +1100,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :Nuvarande drivr
 STR_GAME_OPTIONS_INTERFACE                                      :Gränssnitt
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :Gränssnittets storlek
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Dra i reglaget för att ställa in gränssnittets storlek. Ctrl+Drag för steglös justering
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Dra i reglaget för att ställa in gränssnittets storlek. Skalan begränsas av fönstrets storlek. Ctrl+drag för steglös justering
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :Känn av storleken automatiskt
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :Aktivera för automatisk inställning av gränssnittets storlek
 
@@ -1624,6 +1634,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Välj höjden p
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Industritäthet: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Ange hur många industrier som ska genereras och vilken nivå som ska bibehållas under spelet
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :Generera endast primära industrier: {STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :Om det är aktiverat genereras endast primära industrier under kartgenerering och spel.
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Maximalt avstånd mellan oljeindustrier och kartans kant: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Begränsar hur långt från kartans kant oljeraffinaderier och oljeplattformar kan byggas. På ö-kartor säkerställer detta att de är nära kusten. På kartor större än 256 rutor skalas detta värde upp
 
@@ -1948,8 +1961,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Visa en dagstid
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Invigning av industrier: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Visa en dagstidning när nya industrier startas
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Nedläggning av Industrier: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Visa en dagstidning när industrier läggs ned
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :Nedläggning av industrier som betjänas av företaget: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :Visa en dagstidning när industrier som betjänas av företaget avvecklas
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :Nedläggning av industrier som betjänas av motståndare: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :Visa en dagstidning när industrier som betjänas av motståndare avvecklas
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :Nedläggning av industrier som inte betjänas av någon: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :Visa en dagstidning när industrier som inte betjänas av någon avvecklas
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Ekonomiska förändringar: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Visa en dagstidning om förändringar i den globala ekonomin
@@ -3934,6 +3953,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Visa sta
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Resurser per månad och lokal gradering:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Resurser per minut och lokal gradering:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
+STR_STATION_VIEW_GRAPH                                          :Graf
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :Visar graf över stationens godshistorik
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Gruppera med hänsyn till
 STR_STATION_VIEW_WAITING_STATION                                :Station: väntar

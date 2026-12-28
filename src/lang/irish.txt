@@ -593,6 +593,7 @@ STR_GRAPH_CARGO_PAYMENT_CARGO                                   :{TINY_FONT}{BLA
 
 
 
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Taispeáin rátálacha feidhmíochta mionsonraithe
 
 # Graph key window
@@ -644,23 +645,6 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Pointí 
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Júcbhosca Snagcheoil
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Gach
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Sean-stíl
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Stíl nua
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Ezy Street
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Saincheaptha 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Saincheaptha 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Airde Ceoil
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Airde na maisíochtaí
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Níl aon cheol ar fáil
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}"{STRING}"
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Rian
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Teideal
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Ord randamach
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Clár
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Scipeáil chuig an rian roimhe sa roghnúchán
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Scipeáil chuig an gcéad rian eile sa roghnúchán
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Stop ag seinm ceoil
@@ -677,10 +661,6 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Taispeá
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}An Clár Ceoil - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} "{STRING}"
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Innéacs na Rianta
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Clár - '{STRING}'
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Glan
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Tacar athruithe
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Glan an clár reatha (Saincheaptha1 nó Saincheaptha2 amháin)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Athraigh an rogha cheoil chuig tacar eile atá suiteáilte
@@ -1430,6 +1410,7 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :(TerraGenesis a
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Dlús na dtionscal: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Socraigh líon na dtionscal is ceart a ghiniúint agus cén leibhéal is ceart a choinneáil i rith an chluiche
 
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Uasfhad ón taobh i gcás Scaglanna ola: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Ní thógtar scaglanna ola ach in aice le teorainn na léarscáile, sé sin ag an gcósta i gcás léarscáileanna ar oileán iad
 
@@ -1712,8 +1693,8 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Taispeáin nuac
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Tionscail ag oscailt: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Taispeáin nuachtán nuair a osclaítear tionscal nua
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Tionscail ag dúnadh: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Taispeáin nuachtán nuair a dhúnann tionscal
+
+
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Athruithe sa gheilleagar: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Taispeáin nuachtán maidir le hathruithe domhanda ar an ngeilleagar
@@ -3449,6 +3430,7 @@ STR_STATION_VIEW_EXCLUSIVE_RIGHTS_COMPANY                       :{BLACK}Cheannai
 STR_STATION_VIEW_RATINGS_BUTTON                                 :{BLACK}Rátálacha
 STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Taispeáin rátálacha na stáisiún
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Grúpáil de réir
 STR_STATION_VIEW_WAITING_STATION                                :Stáisiún: Ag fanacht

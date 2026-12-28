@@ -109,13 +109,36 @@ public:
 	/**
 	 * (Re-)validate the file storage cache. Only makes a change if the storage was invalid, or if \a force_reload.
 	 * @param force_reload Always reload the file storage cache.
+	 * @param update_list Add new items to the list, but preserve existing order.
+	 * @return \c true iff the list was updated.
 	 */
-	void ValidateFileList(bool force_reload = false)
+	bool ValidateFileList(bool force_reload = false, bool update_list = false)
 	{
-		if (force_reload || !this->file_list_valid) {
+		if (force_reload || update_list || !this->file_list_valid) {
+			if (!update_list) this->clear();
 			this->BuildFileList(this->abstract_filetype, SaveLoadOperation::Load, this->show_dirs);
 			this->file_list_valid = true;
+			return true;
 		}
+
+		return false;
+	}
+
+	/**
+	 * Find file information of a file by its name from the file list.
+	 * @param file The filename to return information about. Can be the actual name
+	 *             or a numbered entry into the filename list.
+	 * @param rescan_if_not_found Set if the file list should be scanned if the file name was not found.
+	 * @return The information on the file, or \c nullptr if the file is not available.
+	 */
+	const FiosItem *FindItemWithRescan(std::string_view file, bool rescan_if_not_found)
+	{
+		const FiosItem *item = this->FindItem(file);
+		if (item == nullptr && rescan_if_not_found) {
+			this->ValidateFileList(false, true);
+			item = this->FindItem(file);
+		}
+		return item;
 	}
 
 	AbstractFileType abstract_filetype; ///< The abstract file type to list.
@@ -467,8 +490,8 @@ static bool ConLoad(std::span<std::string_view> argv)
 	if (argv.size() != 2) return false;
 
 	std::string_view file = argv[1];
-	_console_file_list_savegame.ValidateFileList();
-	const FiosItem *item = _console_file_list_savegame.FindItem(file);
+	bool updated = _console_file_list_savegame.ValidateFileList();
+	const FiosItem *item = _console_file_list_savegame.FindItemWithRescan(file, !updated);
 	if (item != nullptr) {
 		if (item->type.abstract == AbstractFileType::Savegame) {
 			_switch_mode = SwitchMode::LoadGame;
@@ -494,8 +517,8 @@ static bool ConLoadScenario(std::span<std::string_view> argv)
 	if (argv.size() != 2) return false;
 
 	std::string_view file = argv[1];
-	_console_file_list_scenario.ValidateFileList();
-	const FiosItem *item = _console_file_list_scenario.FindItem(file);
+	bool updated = _console_file_list_scenario.ValidateFileList();
+	const FiosItem *item = _console_file_list_scenario.FindItemWithRescan(file, !updated);
 	if (item != nullptr) {
 		if (item->type.abstract == AbstractFileType::Scenario) {
 			_switch_mode = SwitchMode::LoadGame;
@@ -521,8 +544,8 @@ static bool ConLoadHeightmap(std::span<std::string_view> argv)
 	if (argv.size() != 2) return false;
 
 	std::string_view file = argv[1];
-	_console_file_list_heightmap.ValidateFileList();
-	const FiosItem *item = _console_file_list_heightmap.FindItem(file);
+	bool updated = _console_file_list_heightmap.ValidateFileList();
+	const FiosItem *item = _console_file_list_heightmap.FindItemWithRescan(file, !updated);
 	if (item != nullptr) {
 		if (item->type.abstract == AbstractFileType::Heightmap) {
 			_switch_mode = SwitchMode::StartHeightmap;
@@ -548,8 +571,8 @@ static bool ConRemove(std::span<std::string_view> argv)
 	if (argv.size() != 2) return false;
 
 	std::string_view file = argv[1];
-	_console_file_list_savegame.ValidateFileList();
-	const FiosItem *item = _console_file_list_savegame.FindItem(file);
+	bool updated = _console_file_list_savegame.ValidateFileList();
+	const FiosItem *item = _console_file_list_savegame.FindItemWithRescan(file, !updated);
 	if (item != nullptr) {
 		if (item->type.abstract == AbstractFileType::Savegame) {
 			if (!FioRemove(item->name)) {
@@ -2028,7 +2051,7 @@ static bool ConCompanies(std::span<std::string_view> argv)
 		std::string colour = GetString(STR_COLOUR_DARK_BLUE + to_underlying(_company_colours[c->index]));
 		IConsolePrint(CC_INFO, "#:{}({}) Company Name: '{}'  Year Founded: {}  Money: {}  Loan: {}  Value: {}  (T:{}, R:{}, P:{}, S:{}) {}",
 			c->index + 1, colour, company_name,
-			c->inaugurated_year, (int64_t)c->money, (int64_t)c->current_loan, (int64_t)CalculateCompanyValue(c),
+			c->inaugurated_year, c->money, c->current_loan, CalculateCompanyValue(c),
 			c->group_all[VehicleType::Train].num_vehicle,
 			c->group_all[VehicleType::Road].num_vehicle,
 			c->group_all[VehicleType::Aircraft].num_vehicle,
@@ -2816,7 +2839,7 @@ static void ConDumpRoadTypes()
 			grfs.emplace(grfid, grf);
 		}
 		IConsolePrint(CC_DEFAULT, "  {:02d} {} {}, Flags: {}{}{}{}{}, GRF: {}, {}",
-				(uint)rt,
+				rt,
 				RoadTypeIsTram(rt) ? "Tram" : "Road",
 				rti->label.AsString(),
 				rti->flags.Test(RoadTypeFlag::Catenary)        ? 'c' : '-',
@@ -2855,7 +2878,7 @@ static void ConDumpRailTypes()
 			grfs.emplace(grfid, grf);
 		}
 		IConsolePrint(CC_DEFAULT, "  {:02d} {}, Flags: {}{}{}{}{}{}, GRF: {}, {}",
-				(uint)rt,
+				rt,
 				rti->label.AsString(),
 				rti->flags.Test(RailTypeFlag::Catenary)        ? 'c' : '-',
 				rti->flags.Test(RailTypeFlag::NoLevelCrossing) ? 'l' : '-',

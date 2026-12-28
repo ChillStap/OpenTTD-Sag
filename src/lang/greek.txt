@@ -756,6 +756,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Εναλλαγ�
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Παραδόθηκε
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Εναλλαγή γραφήματος φορτίου που μεταφέρεται σε αυτή την πόλη
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - Ιστορικό Εμπορευμάτων
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :Αποδεκτό
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :Εναλλαγή γραφήματος αποδεκτού φορτίου από αυτόν το σταθμό
+STR_GRAPH_STATION_RANGE_WAITING                                 :Αναμονή
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :Εναλλαγή γραφήματος φορτίου που περιμένει σε αυτόν το σταθμό
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :Προμήθεια
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :Εναλλαγή γραφήματος φορτίου που μεταφέρεται από αυτόν το σταθμό
+STR_GRAPH_STATION_RANGE_LOST                                    :Χάθηκε
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :Εναλλαγή γραφήματος φορτίου που χάθηκε από αυτόν το σταθμό
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Εμφάνιση λεπτομεριών αποδόσεων
 
 # Graph key window
@@ -812,23 +822,23 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Συνο
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Τζουκμπόξ Jazz
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Όλα
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Παλιό Στυλ
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Νέο Στυλ
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Ezy Street
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Προσαρμοσμένο 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Προσαρμοσμένο 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Ένταση Μουσικής
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Ένταση Εφέ
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Δεν υπάρχει διαθέσιμη μουσική
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}«{STRING}»
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Κομμάτι
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Τίτλος
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Τυχαία αναπαραγωγή
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Πρόγραμμα
+STR_MUSIC_PLAYLIST_ALL                                          :{BLACK}Όλα
+STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{BLACK}Παλιό Στυλ
+STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{BLACK}Νέο Στυλ
+STR_MUSIC_PLAYLIST_EZY_STREET                                   :{BLACK}Ezy Street
+STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{BLACK}Προσαρμοσμένο 1
+STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{BLACK}Προσαρμοσμένο 2
+STR_MUSIC_MUSIC_VOLUME                                          :{BLACK}Ένταση Μουσικής
+STR_MUSIC_EFFECTS_VOLUME                                        :{BLACK}Ένταση Εφέ
+STR_MUSIC_TRACK_NONE                                            :{DKGREEN}--
+STR_MUSIC_TRACK_DIGIT                                           :{DKGREEN}{ZEROFILL_NUM}
+STR_MUSIC_TITLE_NONE                                            :{DKGREEN}------
+STR_MUSIC_TITLE_NOMUSIC                                         :{DKGREEN}Δεν υπάρχει διαθέσιμη μουσική
+STR_MUSIC_TITLE_NAME                                            :{DKGREEN}«{STRING}»
+STR_MUSIC_TRACK                                                 :{BLACK}Κομμάτι
+STR_MUSIC_XTITLE                                                :{BLACK}Τίτλος
+STR_MUSIC_SHUFFLE                                               :{BLACK}Τυχαία αναπαραγωγή
+STR_MUSIC_PROGRAM                                               :{BLACK}Πρόγραμμα
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Πλοήγηση στο προηγούμενο κομμάτι της συλλογής
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Πλοήγηση στο επόμενο κομμάτι της συλλογής
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Διακοπή αναπαραγωγής
@@ -845,10 +855,10 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Εμφά
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Πρόγραμμα μουσικής - «{STRING}»
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} «{STRING}»
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Λίστα σιδηροτροχιών
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Πρόγραμμα - «{STRING}»
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Καθαρισμός
+STR_PLAYLIST_TRACK_NAME                                         :{LTBLUE}{ZEROFILL_NUM} «{STRING}»
+STR_PLAYLIST_TRACK_INDEX                                        :{BLACK}Λίστα σιδηροτροχιών
+STR_PLAYLIST_PROGRAM                                            :{BLACK}Πρόγραμμα - «{STRING}»
+STR_PLAYLIST_CLEAR                                              :{BLACK}Καθαρισμός
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Αλλαγή σετ
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Καθαρισμός τρέχοντος προγράμματος (μόνο Προσαρμοσμένο 1 ή Προσαρμοσμένο 2)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Αλλαγή μουσικής επιλογής σε άλλο εγκατεστημένο πακέτο
@@ -1183,7 +1193,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :Τρέχων ο
 STR_GAME_OPTIONS_INTERFACE                                      :Διεπαφή
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :Μέγεθος διεπαφής
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Σύρετε το κουμπί για να ορίσετε το μέγεθος της διεπαφής. Ctrl+Σύρσιμο για συνεχή προσαρμογή
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Σύρετε τον ρυθμιστή για να ορίσετε το μέγεθος της διεπαφής. Το εύρος περιορίζεται από το μέγεθος του παραθύρου. Κρατήστε πατημένο το Ctrl και σύρετε για συνεχή προσαρμογή
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :Αυτόματος εντοπισμός μεγέθους
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :Τσεκάρετέ το για να ανιχνεύεται το μέγεθος της διεπαφής αυτόματα
 
@@ -1717,6 +1727,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Επιλέξτ�
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Πυκνότητα βιομηχανιών: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Θέτει πόσες βιομηχανίες θα δημιουργηθούν και σε τι επίπεδο θα μέινουν κάτα τη διάρκεια το παιχνιδιού
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :Δημιουργία μόνο κυρίως βιομηχανιών: {STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :Αν είναι ενεργό, μόνο οι κυρίως βιομηχανίες δημιουργούνται κατά τη διαδικασία δημιουργίας χάρτη και παιχνιδιού.
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Μέγιστη απόσταση από την άκρη του χάρτη για τα Διυλιστήρια: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Όριο για το πόσο μακριά από τα σύνορα του χάρτη μπορούν να κατασκευαστούν διυλιστήρια και εξέδρες πετρελαίου. Στους χάρτες νησιών, αυτό διασφαλίζει ότι βρίσκονται κοντά στην ακτή. Σε χάρτες μεγαλύτερους από 256 πλακίδια, αυτή η τιμή κλιμακώνεται προς τα πάνω
 
@@ -2041,8 +2054,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Προβάλλ�
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Έναρξη των βιομηχανιών: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Εμφάνιση εφημερίδας όταν ανοίγουν νέες βιομηχανίες
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Κλείσιμο βιομηχανιών: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Εμφάνιση εφημερίδας όταν κλείνουν βιομηχανίες
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :Κλείσιμο βιομηχανιών που εξυπηρετούνται από την εταιρεία: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :Εμφάνιση εφημερίδας όταν βιομηχανίες που εξυπηρετούνται από την εταιρεία κλείνουν
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :Κλείσιμο βιομηχανιών που εξυπηρετούνται από ανταγωνιστή/ές: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :Εμφάνιση εφημερίδας όταν βιομηχανίες που εξυπηρετούνται από ανταγωνιστές κλείνουν
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :Κλείσιμο βιομηχανιών που δεν εξυπηρετούνται από κάποιον: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :Εμφάνιση εφημερίδας όταν βιομηχανίες που δεν εξυπηρετούνται από κάποιον κλείνουν
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Οικονομικές αλλαγές: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Εμφάνιση εφημερίδας σε αλλαγές παγκόσμιων οικονομικών μεγεθών
@@ -4027,6 +4046,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Εμφά
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Προμήθεια ανά μήνα και τοπική βαθμολογία:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Προμήθεια ανά λεπτό και τοπική βαθμολογία:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
+STR_STATION_VIEW_GRAPH                                          :Γράφημα
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :Εμφανίζει το γράφημα του ιστορικού των εμπορευμάτων του σταθμού
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Ομαδοποίηση από
 STR_STATION_VIEW_WAITING_STATION                                :Σταθμός: Σε αναμονή

@@ -801,6 +801,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Переклю�
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Доставлено
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Переключить отображение графика грузов, доставленных в город
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - Графики грузоперевозок
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :Принято
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :Объёмы грузов и количество пассажиров, доставленных на эту станцию
+STR_GRAPH_STATION_RANGE_WAITING                                 :В ожидании
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :Объёмы грузов и количество пассажиров, ожидающих отправки с этой станции
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :Поставлено
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :Объёмы грузов, поставленных на эту станцию от предприятий, и количество пришедших пассажиров
+STR_GRAPH_STATION_RANGE_LOST                                    :Потери
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :Объёмы грузов, вовремя не отправленных и потерянных на этой станции
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Показать составляющие части рейтинга
 
 # Graph key window
@@ -857,23 +867,23 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Всег
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Музыкальный автомат
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Все
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Старый стиль
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Новый стиль
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Уличный стиль
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Пользоват. 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Пользоват. 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Громкость музыки
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Громкость звука
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Музыкальное оформление недоступно
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}«{STRING}»
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Трек
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Название
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Случ. выбор
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Программа
+STR_MUSIC_PLAYLIST_ALL                                          :{BLACK}Все
+STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{BLACK}Старый стиль
+STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{BLACK}Новый стиль
+STR_MUSIC_PLAYLIST_EZY_STREET                                   :{BLACK}Уличный стиль
+STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{BLACK}Пользоват. 1
+STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{BLACK}Пользоват. 2
+STR_MUSIC_MUSIC_VOLUME                                          :{BLACK}Громкость музыки
+STR_MUSIC_EFFECTS_VOLUME                                        :{BLACK}Громкость звука
+STR_MUSIC_TRACK_NONE                                            :{DKGREEN}--
+STR_MUSIC_TRACK_DIGIT                                           :{DKGREEN}{ZEROFILL_NUM}
+STR_MUSIC_TITLE_NONE                                            :{DKGREEN}------
+STR_MUSIC_TITLE_NOMUSIC                                         :{DKGREEN}Музыкальное оформление недоступно
+STR_MUSIC_TITLE_NAME                                            :{DKGREEN}«{STRING}»
+STR_MUSIC_TRACK                                                 :{BLACK}Трек
+STR_MUSIC_XTITLE                                                :{BLACK}Название
+STR_MUSIC_SHUFFLE                                               :{BLACK}Случ. выбор
+STR_MUSIC_PROGRAM                                               :{BLACK}Программа
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Играть предыдущий трек в программе
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Играть следующий трек в программе
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Остановить воспроизведение
@@ -890,10 +900,10 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Пока
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Музыкальная программа - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} «{STRING}»
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Номер трека
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Программа - «{STRING}»
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Очистить
+STR_PLAYLIST_TRACK_NAME                                         :{LTBLUE}{ZEROFILL_NUM} «{STRING}»
+STR_PLAYLIST_TRACK_INDEX                                        :{BLACK}Номер трека
+STR_PLAYLIST_PROGRAM                                            :{BLACK}Программа - «{STRING}»
+STR_PLAYLIST_CLEAR                                              :{BLACK}Очистить
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Изменить набор
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Очистка пользовательской программы
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Сменить выбор музыкального оформления на другой установленный набор
@@ -1235,7 +1245,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :Видеодр�
 STR_GAME_OPTIONS_INTERFACE                                      :Интерфейс
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :Масштаб интерфейса
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Изменяйте масштаб интерфейса с помощью ползунка. Удерживайте Ctrl для плавной настройки.
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Изменяйте масштаб интерфейса с помощью ползунка. Он ограничен размерами окна. Удерживайте Ctrl для плавной настройки.
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :Автоопределение
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :Установить масштаб интерфейса автоматически
 
@@ -1775,6 +1785,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Укажите 
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Количество предприятий: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Выберите, сколько предприятий создавать в начале и на каком уровне поддерживать их количество в процессе игры.
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :Создавать только основные предприятия: {STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :При создании карты и в процессе игры только основные предприятия (добывающие и выращивающие) будут появляться автоматически. Обрабатывающие предприятия должны будут строить игроки.
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Макс. расстояние от края карты до предприятий нефтяной индустрии: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Эта настройка ограничивает расстояние от края карты до нефтяных платформ и нефтеперерабатывающих заводов. Таким образом, на краях карты, оканчивающихся водой, они будут строиться у берега. На картах размером более 256 это значение будет соответственно увеличено.
 
@@ -2099,8 +2112,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Показыв�
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Открытие предприятий: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Показывать новости об открывающихся предприятиях
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Закрытие предприятий: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Показывать новости о закрывающихся предприятиях
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :Закрытие предприятий, обслуживаемых компанией: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :Показывать газетный заголовок, если предприятие, обслуживаемое вашей компанией, закрывается.
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :Закрытие предприятий, обслуживаемых конкурентами: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :Показывать газетный заголовок, если предприятие, обслуживаемое конкурирующими компаниями, закрывается.
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :Закрытие предприятий, никем не обслуживаемых: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :Показывать газетный заголовок, если закрывается предприятие, не обслуживаемое ни одной компанией.
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Изменения в экономике: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Показывать новости о глобальных изменениях в экономике
@@ -4109,6 +4128,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Пока
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Приход за месяц и рейтинг:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Приход за минуту и рейтинг:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
+STR_STATION_VIEW_GRAPH                                          :Графики
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :Показать графики грузов, проходящих через эту станцию
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Группировать
 STR_STATION_VIEW_WAITING_STATION                                :по станции (ожидающие)

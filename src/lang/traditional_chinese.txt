@@ -663,6 +663,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :切換顯示從
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :已交付
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :切換顯示運往該市鎮的貨物圖表
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - 貨物記錄
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :已接收
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :切換顯示該車站的貨物交付圖表
+STR_GRAPH_STATION_RANGE_WAITING                                 :庫存
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :切換顯示該車站的待運貨物圖表
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :供應
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :切換顯示該車站的貨物供應圖表
+STR_GRAPH_STATION_RANGE_LOST                                    :流失
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :切換顯示該車站的貨物流失圖表
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}顯示詳細營運評比
 
 # Graph key window
@@ -719,32 +729,32 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}全部�
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}音樂點唱機
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}全部
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}舊格調
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}新格調
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}街頭音樂
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}自訂一
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}自訂二
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}音樂音量
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}音效音量
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}沒有可用音樂
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}「{STRING}」
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}音軌
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}標題
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}亂序
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}播放清單
+STR_MUSIC_PLAYLIST_ALL                                          :{BLACK}全部
+STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{BLACK}懷舊風格
+STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{BLACK}現代風格
+STR_MUSIC_PLAYLIST_EZY_STREET                                   :{BLACK}輕鬆風格
+STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{BLACK}自訂一
+STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{BLACK}自訂二
+STR_MUSIC_MUSIC_VOLUME                                          :{BLACK}音樂音量
+STR_MUSIC_EFFECTS_VOLUME                                        :{BLACK}音效音量
+STR_MUSIC_TRACK_NONE                                            :{DKGREEN}--
+STR_MUSIC_TRACK_DIGIT                                           :{DKGREEN}{ZEROFILL_NUM}
+STR_MUSIC_TITLE_NONE                                            :{DKGREEN}------
+STR_MUSIC_TITLE_NOMUSIC                                         :{DKGREEN}沒有可用音樂
+STR_MUSIC_TITLE_NAME                                            :{DKGREEN}「{STRING}」
+STR_MUSIC_TRACK                                                 :{BLACK}音軌
+STR_MUSIC_XTITLE                                                :{BLACK}標題
+STR_MUSIC_SHUFFLE                                               :{BLACK}隨機播放
+STR_MUSIC_PROGRAM                                               :{BLACK}播放清單
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}跳至所選的上一首樂軌
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}跳至所選的下一首樂軌
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}停止播放音樂
 STR_MUSIC_TOOLTIP_START_PLAYING_MUSIC                           :{BLACK}開始播放音樂
 STR_MUSIC_TOOLTIP_DRAG_SLIDERS_TO_SET_MUSIC                     :{BLACK}拖曳滑動以設定音樂和音效的音量
 STR_MUSIC_TOOLTIP_SELECT_ALL_TRACKS_PROGRAM                     :{BLACK}選擇「全部音軌」播放清單
-STR_MUSIC_TOOLTIP_SELECT_OLD_STYLE_MUSIC                        :{BLACK}選擇「舊格調」播放清單
-STR_MUSIC_TOOLTIP_SELECT_NEW_STYLE_MUSIC                        :{BLACK}選擇「新格調」播放清單
-STR_MUSIC_TOOLTIP_SELECT_EZY_STREET_STYLE                       :{BLACK}選擇「街頭音樂」播放清單
+STR_MUSIC_TOOLTIP_SELECT_OLD_STYLE_MUSIC                        :{BLACK}選擇「懷舊音樂」播放清單
+STR_MUSIC_TOOLTIP_SELECT_NEW_STYLE_MUSIC                        :{BLACK}選擇「現代音樂」播放清單
+STR_MUSIC_TOOLTIP_SELECT_EZY_STREET_STYLE                       :{BLACK}選擇「輕鬆音樂」播放清單
 STR_MUSIC_TOOLTIP_SELECT_CUSTOM_1_USER_DEFINED                  :{BLACK}選擇「自訂一」播放清單
 STR_MUSIC_TOOLTIP_SELECT_CUSTOM_2_USER_DEFINED                  :{BLACK}選擇「自訂二」播放清單
 STR_MUSIC_TOOLTIP_TOGGLE_PROGRAM_SHUFFLE                        :{BLACK}切換播放清單亂序播放
@@ -752,10 +762,10 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}於選�
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}音樂列表 -「{STRING}」
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM}「{STRING}」
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}音軌索引
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}播放清單 - 「{STRING}」
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}清除
+STR_PLAYLIST_TRACK_NAME                                         :{LTBLUE}{ZEROFILL_NUM}「{STRING}」
+STR_PLAYLIST_TRACK_INDEX                                        :{BLACK}音軌索引
+STR_PLAYLIST_PROGRAM                                            :{BLACK}播放清單 - 「{STRING}」
+STR_PLAYLIST_CLEAR                                              :{BLACK}清除
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}變更設定
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}清除現有播放清單（只適用「自訂一」或「自訂二」）
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}選擇另一種已經安裝的音樂包
@@ -1090,7 +1100,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :驅動程式：
 STR_GAME_OPTIONS_INTERFACE                                      :介面
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :介面大小
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :拖曳滑動以設定介面大小。按住 <Ctrl> 鍵以精細調整
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :拖曳滑動以設定介面大小。範圍受視窗大小限制。按住 <Ctrl> 鍵以精細調整
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :自動選取大小
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :啟用以自動選取介面大小
 
@@ -1624,6 +1634,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :選擇產生版
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :工業設施密度：{STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :此設定控制工業設定出現的密度。遊戲進行時，系統仍會根據此設定來決定工業設施的數量。
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :僅產生基礎工業：{STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :啟用後，地圖產生和遊戲過程中只會產生基礎工業。
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :煉油廠與地圖邊緣之最遠距離：{STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :僅於地圖邊緣建造煉油廠，在島嶼型地圖中它們將處於海邊。在大於256格的地圖上，此數值會按比例增加
 
@@ -1733,7 +1746,7 @@ STR_CONFIG_SETTING_LIVERIES_NONE                                :不顯示
 STR_CONFIG_SETTING_LIVERIES_OWN                                 :自家公司
 STR_CONFIG_SETTING_LIVERIES_ALL                                 :所有公司
 
-STR_CONFIG_SETTING_PREFER_TEAMCHAT                              :若情況許可則無需按修飾鍵直接開啟隊伍聊天：{STRING}
+STR_CONFIG_SETTING_PREFER_TEAMCHAT                              :優先使用隊伍聊天：{STRING}
 STR_CONFIG_SETTING_PREFER_TEAMCHAT_HELPTEXT                     :設定按「聊天」鍵時優先開啟公司內部聊天，而非公開聊天（僅在非觀眾模式，且該公司有多名玩家操控時生效）
 
 STR_CONFIG_SETTING_SCROLLWHEEL_MULTIPLIER                       :滾輪地圖捲動速度：{STRING}
@@ -1948,8 +1961,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :當一所公司
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :工業開業：{STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :當有新工業開張時顯示報紙訊息。
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :關閉工業：{STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :當工業設施關閉時顯示報紙報導訊息
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :自家公司服務的工業設施關閉：{STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :當自家所服務的工業設施關閉時顯示報紙訊息
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :競爭對手服務的工業設施關閉：{STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :當對手所服務的工業設施關閉時顯示報紙訊息
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :閒置的工業設施關閉：{STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :當閒置的工業設施關閉時顯示報紙訊息
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :經濟變動：{STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :顯示關於經濟總體變動的報紙訊息。
@@ -2597,10 +2616,10 @@ STR_COMPANY_VIEW_JOIN_TOOLTIP                                   :{BLACK}加入�
 
 # Network chat
 STR_NETWORK_CHAT_SEND                                           :{BLACK}傳送
-
 STR_NETWORK_CHAT_COMPANY_CAPTION                                :[隊伍]：
 STR_NETWORK_CHAT_CLIENT_CAPTION                                 :[密語] {STRING}：
 STR_NETWORK_CHAT_ALL_CAPTION                                    :[全體]：
+
 STR_NETWORK_CHAT_COMPANY                                        :[隊伍] {STRING}：{WHITE}{STRING}
 STR_NETWORK_CHAT_TO_COMPANY                                     :[隊伍] 給 {STRING}：{WHITE}{STRING}
 STR_NETWORK_CHAT_CLIENT                                         :[密語] {STRING}：{WHITE}{STRING}
@@ -3934,6 +3953,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}顯示�
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}每月供應量和本地評價︰
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}每分鐘供應量和本地評價︰
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}：{YELLOW}{COMMA} / {STRING}（{COMMA}%）
+
+STR_STATION_VIEW_GRAPH                                          :貨物圖表
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :檢視車站貨物記錄圖表
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}群組方式
 STR_STATION_VIEW_WAITING_STATION                                :車站名：等候中

@@ -664,6 +664,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Mostra/amaga el
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Entregat
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Mostra/amaga el gràfic de càrrega entregada a aquesta població.
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - Historial de càrrega
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :Acceptada
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :Mostra/amaga la càrrega acceptada per aquesta estació.
+STR_GRAPH_STATION_RANGE_WAITING                                 :En espera
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :Mostra/amaga el gràfic de la càrrega en espera en aquesta estació.
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :Subministrada
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :Mostra/amaga la càrrega subministrada a aquesta estació.
+STR_GRAPH_STATION_RANGE_LOST                                    :Perduda
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :Mostra/amaga la càrrega perduda en aquesta estació.
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Mostra ratis de rendiment detallats
 
 # Graph key window
@@ -720,23 +730,23 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Total de
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Reproductor de música
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Tot
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Estil antic
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Estil nou
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Ezy Street
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Personalitzat 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Personalitzat 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Volum de la música
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Volum dels efectes
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}No hi ha peces musicals disponibles
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}«{STRING}»
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Pista
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Títol
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Aleatori
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Programa
+STR_MUSIC_PLAYLIST_ALL                                          :{BLACK}Tot
+STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{BLACK}Estil antic
+STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{BLACK}Estil nou
+STR_MUSIC_PLAYLIST_EZY_STREET                                   :{BLACK}Ezy Street
+STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{BLACK}Personalitzat 1
+STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{BLACK}Personalitzat 2
+STR_MUSIC_MUSIC_VOLUME                                          :{BLACK}Volum de la música
+STR_MUSIC_EFFECTS_VOLUME                                        :{BLACK}Volum dels efectes
+STR_MUSIC_TRACK_NONE                                            :{DKGREEN}--
+STR_MUSIC_TRACK_DIGIT                                           :{DKGREEN}{ZEROFILL_NUM}
+STR_MUSIC_TITLE_NONE                                            :{DKGREEN}------
+STR_MUSIC_TITLE_NOMUSIC                                         :{DKGREEN}No hi ha peces musicals disponibles.
+STR_MUSIC_TITLE_NAME                                            :{DKGREEN}«{STRING}»
+STR_MUSIC_TRACK                                                 :{BLACK}Pista
+STR_MUSIC_XTITLE                                                :{BLACK}Títol
+STR_MUSIC_SHUFFLE                                               :{BLACK}Aleatori
+STR_MUSIC_PROGRAM                                               :{BLACK}Programa
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Salta a la pista anterior de la selecció
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Salta a la pista següent de la selecció
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Para la música
@@ -753,10 +763,10 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Mostra l
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Programació de pistes - «{STRING}»
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} «{STRING}»
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Índex de pistes
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Llista «{STRING}»
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Esborra
+STR_PLAYLIST_TRACK_NAME                                         :{LTBLUE}{ZEROFILL_NUM} «{STRING}»
+STR_PLAYLIST_TRACK_INDEX                                        :{BLACK}Índex de pistes
+STR_PLAYLIST_PROGRAM                                            :{BLACK}Llista «{STRING}»
+STR_PLAYLIST_CLEAR                                              :{BLACK}Esborra
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Canvia conjunt
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Esborra la llista actual (només les llistes personalitzables)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Canvia la selecció musical a un altre conjunt instal·lat.
@@ -1091,7 +1101,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :Controlador act
 STR_GAME_OPTIONS_INTERFACE                                      :Interfície
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :Mida de la interfície
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Arrossegueu el botó lliscant per a triar la mida de la interfície. Amb Ctrl+arrossega, s'aplica un ajust continu.
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Arrossegueu el botó lliscant per a triar la mida de la interfície. El rang està limitat per la mida de la finestra. Amb Ctrl+arrossega, s'aplica un ajust continu.
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :Detecta la mida automàticament
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :Aquesta opció permet que s'ajusti la mida de la interfície automàticament.
 
@@ -1625,6 +1635,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Escolliu l'altu
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Densitat d'indústries: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Fixa el nombre d'indústries que s'haurien de generar i mantenir durant la partida
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :Genera només indústries primàries: {STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :Quan està activada, durant la generació del mapa i mentre es juga només es generen indústries primàries.
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Distància màxima des de la vora a les indústries de petroli: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Limita a quina distància del mapa es poden construir refineries de petroli i plataformes petrolíferes. En mapes amb illes, serveix per assegurar que estan prop de la costa. En mapes de més de 256 caselles, aquest valor s'escala automàticament.
 
@@ -1949,8 +1962,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Mostra les not�
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Obertura d'indústries: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Mostra les notícies d'aparicions d'indústries noves
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Tancament d'indústries: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Mostra les notícies d'indústries que tanquen
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :Tancament de les indústries servides per la companyia: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :Mostra les notícies d'indústries servides per la companyia que tanquin.
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :Tancament de les indústries servides pels competidors: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :Mostra les notícies d'indústries servides pels competidors que tanquin.
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :Tancament d'indústries que ningú serveix: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :Mostra les notícies d'indústries que no són servides per cap companyia que tanquin.
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Canvis de l'economia: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Mostra un diari sobre els canvis globals en l'economia
@@ -3935,6 +3954,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Mostra e
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Subministrament mensual i rati local:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Subministrament per minut i rati local:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}{NBSP}%)
+
+STR_STATION_VIEW_GRAPH                                          :Gràfic
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :Mostra el gràfic de l'historial de càrrega de l'estació.
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Agrupa per
 STR_STATION_VIEW_WAITING_STATION                                :Estació: En espera

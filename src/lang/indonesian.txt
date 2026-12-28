@@ -663,6 +663,16 @@ STR_GRAPH_TOWN_RANGE_TRANSPORTED_TOOLTIP                        :Tampilkan atau 
 STR_GRAPH_TOWN_RANGE_DELIVERED                                  :Telah dikirim
 STR_GRAPH_TOWN_RANGE_DELIVERED_TOOLTIP                          :Tampilkan atau sembunyikan grafik kargo yang dikirim ke kota ini
 
+STR_GRAPH_STATION_CAPTION                                       :{WHITE}{STATION} - Riwayat Kargo
+STR_GRAPH_STATION_RANGE_ACCEPTED                                :Diterima
+STR_GRAPH_STATION_RANGE_ACCEPTED_TOOLTIP                        :Tampilkan atau sembunyikan grafik kargo yang diterima oleh stasiun ini
+STR_GRAPH_STATION_RANGE_WAITING                                 :Menunggu
+STR_GRAPH_STATION_RANGE_WAITING_TOOLTIP                         :Tampilkan atau sembunyikan grafik kargo yang sedang menunggu di stasiun ini
+STR_GRAPH_STATION_RANGE_SUPPLY                                  :Suplai
+STR_GRAPH_STATION_RANGE_SUPPLY_TOOLTIP                          :Tampilkan atau sembunyikan grafik suplai kargo di stasiun ini
+STR_GRAPH_STATION_RANGE_LOST                                    :Hilang
+STR_GRAPH_STATION_RANGE_LOST_TOOLTIP                            :Tampilkan atau sembunyikan grafik kargo yang hilang di stasiun ini
+
 STR_GRAPH_PERFORMANCE_DETAIL_TOOLTIP                            :{BLACK}Tampilkan rincian penilaian kinerja
 
 # Graph key window
@@ -719,23 +729,6 @@ STR_PERFORMANCE_DETAIL_TOTAL_TOOLTIP                            :{BLACK}Total Ni
 
 # Music window
 STR_MUSIC_JAZZ_JUKEBOX_CAPTION                                  :{WHITE}Kotak musik Jazz
-STR_MUSIC_PLAYLIST_ALL                                          :{TINY_FONT}{BLACK}Semua
-STR_MUSIC_PLAYLIST_OLD_STYLE                                    :{TINY_FONT}{BLACK}Model lama
-STR_MUSIC_PLAYLIST_NEW_STYLE                                    :{TINY_FONT}{BLACK}Model Baru
-STR_MUSIC_PLAYLIST_EZY_STREET                                   :{TINY_FONT}{BLACK}Jalan Ezy
-STR_MUSIC_PLAYLIST_CUSTOM_1                                     :{TINY_FONT}{BLACK}Bebas 1
-STR_MUSIC_PLAYLIST_CUSTOM_2                                     :{TINY_FONT}{BLACK}Bebas 2
-STR_MUSIC_MUSIC_VOLUME                                          :{TINY_FONT}{BLACK}Volume Musik
-STR_MUSIC_EFFECTS_VOLUME                                        :{TINY_FONT}{BLACK}Volume Efek
-STR_MUSIC_TRACK_NONE                                            :{TINY_FONT}{DKGREEN}--
-STR_MUSIC_TRACK_DIGIT                                           :{TINY_FONT}{DKGREEN}{ZEROFILL_NUM}
-STR_MUSIC_TITLE_NONE                                            :{TINY_FONT}{DKGREEN}------
-STR_MUSIC_TITLE_NOMUSIC                                         :{TINY_FONT}{DKGREEN}Tidak ada musik yang tersedia
-STR_MUSIC_TITLE_NAME                                            :{TINY_FONT}{DKGREEN}"{STRING}"
-STR_MUSIC_TRACK                                                 :{TINY_FONT}{BLACK}Track
-STR_MUSIC_XTITLE                                                :{TINY_FONT}{BLACK}Titel
-STR_MUSIC_SHUFFLE                                               :{TINY_FONT}{BLACK}Acak
-STR_MUSIC_PROGRAM                                               :{TINY_FONT}{BLACK}Program
 STR_MUSIC_TOOLTIP_SKIP_TO_PREVIOUS_TRACK                        :{BLACK}Kembali ke musik sebelumnya
 STR_MUSIC_TOOLTIP_SKIP_TO_NEXT_TRACK_IN_SELECTION               :{BLACK}Lewati ke musik berikutnya
 STR_MUSIC_TOOLTIP_STOP_PLAYING_MUSIC                            :{BLACK}Hentikan musik
@@ -752,10 +745,6 @@ STR_MUSIC_TOOLTIP_SHOW_MUSIC_TRACK_SELECTION                    :{BLACK}Tampilka
 
 # Playlist window
 STR_PLAYLIST_MUSIC_SELECTION_SETNAME                            :{WHITE}Program Musik - '{STRING}'
-STR_PLAYLIST_TRACK_NAME                                         :{TINY_FONT}{LTBLUE}{ZEROFILL_NUM} "{STRING}"
-STR_PLAYLIST_TRACK_INDEX                                        :{TINY_FONT}{BLACK}Daftar rel
-STR_PLAYLIST_PROGRAM                                            :{TINY_FONT}{BLACK}Program - '{STRING}'
-STR_PLAYLIST_CLEAR                                              :{TINY_FONT}{BLACK}Kosong
 STR_PLAYLIST_CHANGE_SET                                         :{BLACK}Gantikan set
 STR_PLAYLIST_TOOLTIP_CLEAR_CURRENT_PROGRAM_CUSTOM1              :{BLACK}Hapus program saat ini (hanya Bebas 1 atau Bebas 2)
 STR_PLAYLIST_TOOLTIP_CHANGE_SET                                 :{BLACK}Mengubah pilihan musik ke set yang terinstal lainnya
@@ -1090,7 +1079,7 @@ STR_GAME_OPTIONS_VIDEO_DRIVER_INFO                              :Pengendali pira
 STR_GAME_OPTIONS_INTERFACE                                      :Antarmuka
 
 STR_GAME_OPTIONS_GUI_SCALE_FRAME                                :Ukuran antarmuka
-STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Geser slider untuk mengatur ukuran antarmuka. Tekan tombol Ctrl untuk pengaturan terus menerus
+STR_GAME_OPTIONS_GUI_SCALE_TOOLTIP                              :Geser penggeser untuk mengatur ukuran antarmuka. Jangkauan dibatasi oleh ukuran jendela. Ctrl+Geser untuk pengaturan terus menerus
 STR_GAME_OPTIONS_GUI_SCALE_AUTO                                 :Otomatis deteksi ukuran
 STR_GAME_OPTIONS_GUI_SCALE_AUTO_TOOLTIP                         :Nyalakan untuk mendeteksi ukuran antarmuka secara otomatis
 
@@ -1624,6 +1613,9 @@ STR_CONFIG_SETTING_TERRAIN_TYPE_HELPTEXT                        :Pilih ketinggia
 STR_CONFIG_SETTING_INDUSTRY_DENSITY                             :Kepadatan industri: {STRING}
 STR_CONFIG_SETTING_INDUSTRY_DENSITY_HELPTEXT                    :Mengatur berapa banyak industri seharusnya diperbuat and tingkat yang harus dipertahankan selama permainan
 
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY                  :Hanya buat industri primer: {STRING}
+STR_CONFIG_SETTING_SPAWN_PRIMARY_INDUSTRY_ONLY_HELPTEXT         :Jika diaktifkan, hanya industri primer yang akan dibuat ketika pembuatan peta dan permainan.
+
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE                        :Jarak maksimal kilang minyak dari batas: {STRING}
 STR_CONFIG_SETTING_OIL_REF_EDGE_DISTANCE_HELPTEXT               :Batasi seberapa jauh kilang minyak dan anjungan minyak dapat dibangun dari tepi peta. Pada peta pulau, ini akan memastikan mereka berada di dekat pinggiran pantai. Pada peta dengan ukuran lebih besar dari 256 ubin, nilai ini akan dinaikkan
 
@@ -1948,8 +1940,14 @@ STR_CONFIG_SETTING_NEWS_COMPANY_INFORMATION_HELPTEXT            :Tampilkan koran
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN                           :Pembukaan Industri Baru: {STRING}
 STR_CONFIG_SETTING_NEWS_INDUSTRY_OPEN_HELPTEXT                  :Tampilkan koran jika ada industri baru
 
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE                          :Penutupan Industri: {STRING}
-STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_HELPTEXT                 :Tampilkan surat kabar jika industri ditutup
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY                  :Penutupan industri yang dilayani oleh perusahaan: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_COMPANY_HELPTEXT         :Tampilkan koran ketika industri yang dilayani oleh perusahaan tutup
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER                    :Penutupan industri yang dilayani oleh para pesaing: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_OTHER_HELPTEXT           :Tampilkan koran ketika industri yang dilayani oleh para pesaing tutup
+
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED                 :Penutupan industri yang tidak dilayani oleh siapa pun: {STRING}
+STR_CONFIG_SETTING_NEWS_INDUSTRY_CLOSE_UNSERVED_HELPTEXT        :Tampilkan koran ketika industri yang tidak dilayani oleh siapa pun tutup
 
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES                         :Perubahan ekonomi: {STRING}
 STR_CONFIG_SETTING_NEWS_ECONOMY_CHANGES_HELPTEXT                :Tampilkan koran/surat kabar tentang pergantian ekonomi dunia
@@ -3934,6 +3932,9 @@ STR_STATION_VIEW_RATINGS_TOOLTIP                                :{BLACK}Tampilkn
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MONTH                     :{BLACK}Suplai per bulan dan penilaian lokal:
 STR_STATION_VIEW_SUPPLY_RATINGS_TITLE_MINUTE                    :{BLACK}Suplai per menit dan penilaian lokal:
 STR_STATION_VIEW_CARGO_SUPPLY_RATING                            :{WHITE}{STRING}: {YELLOW}{COMMA} / {STRING} ({COMMA}%)
+
+STR_STATION_VIEW_GRAPH                                          :Grafik
+STR_STATION_VIEW_GRAPH_TOOLTIP                                  :Tampilkan grafik riwayat kargo stasiun
 
 STR_STATION_VIEW_GROUP                                          :{BLACK}Pengelompokkan
 STR_STATION_VIEW_WAITING_STATION                                :Station: Menunggu
