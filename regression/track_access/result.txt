@@ -1,0 +1,11 @@
+TA: build=true
+TA: grant B->C=true
+TA: train=true orders=true/2 start=true
+TA: t1 loading=true revoke=false grant=true
+TA: t2 passed=true back=true remove=true orders=1
+TA: t2 revoke=false grant=true
+TA: t3 in_depot=true revoke=true grant=false
+TA: buy pre=true B->C=true C->B=true B->A=true
+TA: buy post ok=true gone=true A->C=true A->A=false C->A=false C->B=false B->C=false B->A=false
+TA: done
+ERROR: The script died unexpectedly.
