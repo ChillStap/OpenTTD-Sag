@@ -466,6 +466,36 @@ public:
 	 * @return Secondary colour of livery.
 	 */
 	static ScriptCompany::Colours GetSecondaryLiveryColour(LiveryScheme scheme);
+
+	/**
+	 * Grant or revoke track access to another company.
+	 * @param company The company that gets or loses access.
+	 * @param allow True to grant access, false to revoke access.
+	 * @game @pre ScriptCompanyMode::IsValid().
+	 * @game @pre ResolveCompanyID(company) != COMPANY_INVALID.
+	 * @game @pre company != COMPANY_SELF.
+	 * @return True if the action succeeded.
+	 */
+	static bool SetTrackAccess(ScriptCompany::CompanyID company, bool allow);
+
+	/**
+	 * Check if a company allows another company to use its rail track.
+	 * @param owner The company that owns the rail track.
+	 * @param renter The company that may use the rail track.
+	 * @return True if the owner granted track access to the renter, or false if either company is not valid.
+	 */
+	static bool HasTrackAccess(ScriptCompany::CompanyID owner, ScriptCompany::CompanyID renter);
+
+	/**
+	 * Buy another company.
+	 * @param company The company to buy.
+	 * @param hostile_takeover True to buy the company even if it did not ask to be bought.
+	 * @game @pre ScriptCompanyMode::IsValid().
+	 * @game @pre ResolveCompanyID(company) != COMPANY_INVALID.
+	 * @game @pre company != COMPANY_SELF.
+	 * @return True if the buyout succeeded.
+	 */
+	static bool BuyCompany(ScriptCompany::CompanyID company, bool hostile_takeover);
 };
 
 DECLARE_INCREMENT_DECREMENT_OPERATORS(ScriptCompany::CompanyID)

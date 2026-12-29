@@ -20,6 +20,7 @@
 #include "../../tile_map.h"
 #include "../../string_func.h"
 #include "../../company_cmd.h"
+#include "../../economy_cmd.h"
 #include "../../misc_cmd.h"
 #include "../../object_cmd.h"
 #include "../../settings_cmd.h"
@@ -390,4 +391,33 @@
 
 	const Company *c = ::Company::Get(ScriptObject::GetCompany());
 	return (ScriptCompany::Colours)c->livery[static_cast<::LiveryScheme>(scheme)].colour2;
+}
+
+/* static */ bool ScriptCompany::SetTrackAccess(ScriptCompany::CompanyID company, bool allow)
+{
+	EnforceCompanyModeValid(false);
+	company = ResolveCompanyID(company);
+	EnforcePrecondition(false, company != ScriptCompany::COMPANY_INVALID);
+	EnforcePrecondition(false, company != ResolveCompanyID(ScriptCompany::COMPANY_SELF));
+
+	return ScriptObject::Command<Commands::SetTrackAccess>::Do(FromScriptCompanyID(company), allow);
+}
+
+/* static */ bool ScriptCompany::HasTrackAccess(ScriptCompany::CompanyID owner, ScriptCompany::CompanyID renter)
+{
+	owner = ResolveCompanyID(owner);
+	renter = ResolveCompanyID(renter);
+	if (owner == ScriptCompany::COMPANY_INVALID || renter == ScriptCompany::COMPANY_INVALID) return false;
+
+	return ::Company::Get(FromScriptCompanyID(owner))->track_access.Test(FromScriptCompanyID(renter));
+}
+
+/* static */ bool ScriptCompany::BuyCompany(ScriptCompany::CompanyID company, bool hostile_takeover)
+{
+	EnforceCompanyModeValid(false);
+	company = ResolveCompanyID(company);
+	EnforcePrecondition(false, company != ScriptCompany::COMPANY_INVALID);
+	EnforcePrecondition(false, company != ResolveCompanyID(ScriptCompany::COMPANY_SELF));
+
+	return ScriptObject::Command<Commands::BuyCompany>::Do(FromScriptCompanyID(company), hostile_takeover);
 }
