@@ -33,6 +33,7 @@
 #include "window_func.h"
 #include "timer/timer.h"
 #include "company_func.h"
+#include "vehicle_base.h"
 #include "gamelog.h"
 #include "ai/ai.hpp"
 #include "ai/ai_config.hpp"
@@ -2036,6 +2037,25 @@ static bool ConListAliases(std::span<std::string_view> argv)
 	return true;
 }
 
+/** Dump track access grants and vehicles. @copydoc IConsoleCmdProc */
+static bool ConDumpTrackAccess(std::span<std::string_view>)
+{
+	for (const Company *c : Company::Iterate()) {
+		for (CompanyID other = CompanyID::Begin(); other < MAX_COMPANIES; ++other) {
+			if (!Company::IsValidID(other)) continue;
+			IConsolePrint(CC_DEFAULT, "TRACK_ACCESS: grant {} -> {} = {}", c->index.base(), other.base(), c->track_access.Test(other) ? 1 : 0);
+		}
+	}
+
+	for (const Vehicle *v : Vehicle::Iterate()) {
+		if (!v->IsPrimaryVehicle()) continue;
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_VEHICLE: owner={} depot={} loc={} orders={}",
+			v->owner.base(), v->IsStoppedInDepot() ? 1 : 0, v->tile.base(), v->GetNumOrders());
+	}
+
+	return true;
+}
+
 /** List all companies. @copydoc IConsoleCmdProc */
 static bool ConCompanies(std::span<std::string_view> argv)
 {
@@ -3055,6 +3075,7 @@ void IConsoleStdLibRegister()
 
 	IConsole::CmdRegister("companies",               ConCompanies);
 	IConsole::AliasRegister("players",               "companies");
+	IConsole::CmdRegister("dump_track_access",       ConDumpTrackAccess);
 
 	/* networking functions */
 

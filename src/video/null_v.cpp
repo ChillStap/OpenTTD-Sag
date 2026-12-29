@@ -31,6 +31,8 @@ std::optional<std::string_view> VideoDriver_Null::Start(const StringList &parm)
 	this->UpdateAutoResolution();
 
 	this->ticks = GetDriverParamInt(parm, "ticks", 1000);
+	this->realtime = GetDriverParamBool(parm, "realtime");
+	this->is_game_threaded = false;
 	_screen.width  = _screen.pitch = _cur_resolution.width;
 	_screen.height = _cur_resolution.height;
 	_screen.dst_ptr = nullptr;
@@ -48,12 +50,15 @@ void VideoDriver_Null::MakeDirty(int, int, int, int) {}
 
 void VideoDriver_Null::MainLoop()
 {
-	uint i;
-
-	for (i = 0; i < this->ticks; i++) {
-		::GameLoop();
-		::InputLoop();
-		::UpdateWindows();
+	for (uint i = 0; i < this->ticks; i++) {
+		if (this->realtime) {
+			this->Tick();
+			this->SleepTillNextTick();
+		} else {
+			::GameLoop();
+			::InputLoop();
+			::UpdateWindows();
+		}
 	}
 
 	/* If requested, make a save just before exit. The normal exit-flow is

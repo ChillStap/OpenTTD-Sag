@@ -16,6 +16,7 @@
 class VideoDriver_Null : public VideoDriver {
 private:
 	uint ticks = 0; ///< Amount of ticks to run.
+	bool realtime = false; ///< Whether to run at the normal game speed.
 
 public:
 	std::optional<std::string_view> Start(const StringList &param) override;

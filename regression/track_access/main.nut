@@ -45,6 +45,18 @@ class TrackAccess extends GSController {
 
 	function Start() {
 		local list = this.Companies();
+		/* The dedicated server test uses three companies and a client spectator. */
+		if (GSGame.IsMultiplayer()) {
+			if (list.len() < 3) {
+				this.Log("need 3 companies");
+				return;
+			}
+			this.A = list[0];
+			this.B = list[1];
+			this.C = list[2];
+			this.NetworkServerTest();
+			return;
+		}
 		if (list.len() < 4) {
 			this.Log("need 4 companies");
 			return;
@@ -119,9 +131,8 @@ class TrackAccess extends GSController {
 		return ok;
 	}
 
-	function TrainTest() {
-		this.Log("grant B->C=" + this.SetAccess(this.B, this.C, true));
-
+	function BuildTrain() {
+		local result = { wagon = false, orders = false, started = false, count = 0 };
 		{
 			local mode = GSCompanyMode(this.C);
 			local engine = -1;
@@ -138,14 +149,25 @@ class TrackAccess extends GSController {
 			}
 			local depot = GSMap.GetTileIndex(this.x0, this.y0);
 			this.veh = GSVehicle.BuildVehicle(depot, engine);
-			if (this.veh == -1) { this.Log("train: build failed"); return; }
-			local wveh = GSVehicle.BuildVehicle(depot, wagon);
-			local moved = (wveh != -1 && GSVehicle.MoveWagon(wveh, 0, this.veh, 0));
-			local o1 = GSOrder.AppendOrder(this.veh, this.st_tile, GSOrder.OF_FULL_LOAD);
-			local o2 = GSOrder.AppendOrder(this.veh, this.wp_tile, GSOrder.OF_NONE);
-			local started = GSVehicle.StartStopVehicle(this.veh);
-			this.Log("train=" + moved + " orders=" + (o1 && o2) + "/" + GSOrder.GetOrderCount(this.veh) + " start=" + started);
+			if (this.veh != -1) {
+				local wveh = GSVehicle.BuildVehicle(depot, wagon);
+				result.wagon = (wveh != -1 && GSVehicle.MoveWagon(wveh, 0, this.veh, 0));
+				local o1 = GSOrder.AppendOrder(this.veh, this.st_tile, GSOrder.OF_FULL_LOAD);
+				local o2 = GSOrder.AppendOrder(this.veh, this.wp_tile, GSOrder.OF_NONE);
+				result.orders = o1 && o2;
+				result.started = GSVehicle.StartStopVehicle(this.veh);
+				result.count = GSOrder.GetOrderCount(this.veh);
+			}
 		}
+		return result;
+	}
+
+	function TrainTest() {
+		this.Log("grant B->C=" + this.SetAccess(this.B, this.C, true));
+
+		local train = this.BuildTrain();
+		if (this.veh == -1) { this.Log("train: build failed"); return; }
+		this.Log("train=" + train.wagon + " orders=" + train.orders + "/" + train.count + " start=" + train.started);
 
 		/* T1: train is loading at C's station, next order is B's waypoint, checkpoint not passed. */
 		local loading = this.WaitFor(function() { return this.AtStation(); }, 6000);
@@ -178,6 +200,48 @@ class TrackAccess extends GSController {
 		local in_depot = this.WaitFor(function() { return GSVehicle.IsStoppedInDepot(this.veh); }, 6000);
 		local revoke3 = this.SetAccess(this.B, this.C, false);
 		this.Log("t3 in_depot=" + in_depot + " revoke=" + revoke3 + " grant=" + GSCompany.HasTrackAccess(this.B, this.C));
+	}
+
+	function LogNetState() {
+		local depot = false;
+		local loc = -1;
+		local orders = -1;
+		if (GSVehicle.IsValidVehicle(this.veh)) {
+			loc = GSVehicle.GetLocation(this.veh);
+			depot = GSVehicle.IsStoppedInDepot(this.veh);
+			{
+				local mode = GSCompanyMode(this.C);
+				orders = GSOrder.GetOrderCount(this.veh);
+			}
+		}
+		print("TRACK_ACCESS: grant " + this.B + " -> " + this.A + " = " + (GSCompany.HasTrackAccess(this.B, this.A) ? 1 : 0));
+		print("TRACK_ACCESS: grant " + this.B + " -> " + this.C + " = " + (GSCompany.HasTrackAccess(this.B, this.C) ? 1 : 0));
+		print("TRACK_ACCESS_VEHICLE: owner=" + this.C + " depot=" + (depot ? 1 : 0) + " loc=" + loc + " orders=" + orders);
+	}
+
+	function NetworkServerTest() {
+		/* Give the client time to join before the scenario starts. */
+		GSController.Sleep(90);
+
+		local grant_a = this.SetAccess(this.B, this.A, true);
+		local revoke_a = this.SetAccess(this.B, this.A, false);
+		local grant_c = this.SetAccess(this.B, this.C, true);
+		this.Log("NET: server setup grant_a=" + grant_a + " revoke_a=" + revoke_a + " grant_c=" + grant_c);
+		if (!this.BuildLine()) {
+			this.Log("NET: server build=false");
+			return;
+		}
+
+		local train = this.BuildTrain();
+		local built = train.wagon && train.orders && train.started;
+		local moved = built && this.WaitFor(function() { return GSVehicle.GetLocation(this.veh) != GSMap.GetTileIndex(this.x0, this.y0); }, 300);
+		this.Log("NET: server train built=" + built + " moved=" + moved + " loc=" + GSVehicle.GetLocation(this.veh));
+
+		GSGame.Pause();
+		this.LogNetState();
+		this.Log("NET: ready");
+		/* Hold the paused final state until the test driver stops the server. */
+		GSController.Sleep(300);
 	}
 
 	function BankruptTest() {
