@@ -1506,6 +1506,9 @@ STR_CONFIG_SETTING_ALLOW_FUND_ROAD_HELPTEXT                     :Allow companies
 STR_CONFIG_SETTING_ALLOW_GIVE_MONEY                             :Allow sending money to other companies: {STRING2}
 STR_CONFIG_SETTING_ALLOW_GIVE_MONEY_HELPTEXT                    :Allow transfer of money between companies in multiplayer mode
 
+STR_CONFIG_SETTING_TRACK_ACCESS                                 :Allow leasing rail track access to other companies: {STRING2}
+STR_CONFIG_SETTING_TRACK_ACCESS_HELPTEXT                        :Allow a company to let other companies run trains on its rail track for a fixed monthly rent
+
 STR_CONFIG_SETTING_FREIGHT_TRAINS                               :Weight multiplier for freight to simulate heavy trains: {STRING2}
 STR_CONFIG_SETTING_FREIGHT_TRAINS_HELPTEXT                      :Set the impact of carrying freight in trains. A higher value makes carrying freight more demanding for trains, especially at hills
 
@@ -2708,6 +2711,8 @@ STR_NETWORK_MESSAGE_CLIENT_COMPANY_NEW                          :*** {RAW_STRING
 STR_NETWORK_MESSAGE_CLIENT_LEFT                                 :*** {RAW_STRING} has left the game ({STRING})
 STR_NETWORK_MESSAGE_NAME_CHANGE                                 :*** {RAW_STRING} has changed their name to {RAW_STRING}
 STR_NETWORK_MESSAGE_GIVE_MONEY                                  :*** {RAW_STRING} gave {CURRENCY_LONG} to {RAW_STRING}
+STR_NETWORK_MESSAGE_TRACK_ACCESS_GRANTED                        :*** {RAW_STRING} gave track access to {RAW_STRING}
+STR_NETWORK_MESSAGE_TRACK_ACCESS_REVOKED                        :*** {RAW_STRING} revoked track access from {RAW_STRING}
 STR_NETWORK_MESSAGE_SERVER_SHUTDOWN                             :The server closed the session
 STR_NETWORK_MESSAGE_SERVER_REBOOT                               :The server is restarting...{}{}Please wait...
 STR_NETWORK_MESSAGE_KICKED                                      :*** {RAW_STRING} was kicked. Reason: ({RAW_STRING})
@@ -4089,6 +4094,9 @@ STR_COMPANY_VIEW_INFRASTRUCTURE_BUTTON                          :{BLACK}Details
 STR_COMPANY_VIEW_INFRASTRUCTURE_TOOLTIP                         :{BLACK}View detailed infrastructure counts
 STR_COMPANY_VIEW_GIVE_MONEY_BUTTON                              :{BLACK}Give money
 STR_COMPANY_VIEW_GIVE_MONEY_TOOLTIP                             :{BLACK}Give money to this company
+STR_COMPANY_VIEW_TRACK_ACCESS_GRANT                             :{BLACK}Grant track access
+STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE                            :{BLACK}Revoke track access
+STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP                           :{BLACK}Allow or stop this company from using your rail track
 STR_COMPANY_VIEW_HOSTILE_TAKEOVER_BUTTON                        :{BLACK}Hostile takeover
 STR_COMPANY_VIEW_HOSTILE_TAKEOVER_TOOLTIP                       :{BLACK}Do a hostile takeover of this company
 
@@ -5190,6 +5198,9 @@ STR_ERROR_CURRENCY_REQUIRED                                     :{CURRENCY_LONG}
 STR_ERROR_CAN_T_REPAY_LOAN                                      :Can't repay loan...
 STR_ERROR_INSUFFICIENT_FUNDS                                    :Can't give away money that is loaned from the bank...
 STR_ERROR_CAN_T_GIVE_MONEY                                      :Can't give away money to this company...
+STR_ERROR_CAN_T_SET_TRACK_ACCESS                                :Can't change track access...
+STR_ERROR_TRACK_ACCESS_IN_USE                                   :Can't revoke track access while trains of this company are using or may still use your track...
+STR_ERROR_TRACK_ACCESS_DISABLED                                 :Track access is turned off in the settings...
 STR_ERROR_CAN_T_BUY_COMPANY                                     :Can't buy company...
 STR_ERROR_CAN_T_BUILD_COMPANY_HEADQUARTERS                      :Can't build company headquarters...
 

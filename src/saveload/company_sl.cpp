@@ -584,6 +584,8 @@ static const SaveLoad _company_desc[] = {
 	SaveLoad::Variable<VarFileType::U32>("terraform_limit", SLE_OBJECT_ADDRESS(CompanyProperties, terraform_limit), SaveLoadVersion::TerraformLimits),
 	SaveLoad::Variable<VarFileType::U32>("clear_limit", SLE_OBJECT_ADDRESS(CompanyProperties, clear_limit), SaveLoadVersion::TerraformLimits),
 	SaveLoad::Variable<VarFileType::U32>("tree_limit", SLE_OBJECT_ADDRESS(CompanyProperties, tree_limit), SaveLoadVersion::AutoreplaceWhenOldTreeLimit),
+	SaveLoad::Variable<VarFileType::U16>("track_access", SLE_OBJECT_ADDRESS(CompanyProperties, track_access), SaveLoadVersion::TrackAccess),
+	SaveLoad::Variable<VarFileType::U16>("track_access_by", SLE_OBJECT_ADDRESS(CompanyProperties, track_access_by), SaveLoadVersion::TrackAccess),
 	SaveLoad::Struct<SlCompanySettings>("settings"),
 	SaveLoad::Struct<SlCompanyOldAI>("old_ai", SaveLoadVersion::MinVersion, SaveLoadVersion::NoAI),
 	SaveLoad::Struct<SlCompanyEconomy>("cur_economy"),

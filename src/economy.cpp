@@ -42,6 +42,7 @@
 #include "station_func.h"
 #include "vehicle_gui.h"
 #include "waypoint_base.h"
+#include "track_access.h"
 #include "economy_base.h"
 #include "core/pool_func.hpp"
 #include "core/backup_type.hpp"
@@ -303,6 +304,31 @@ int UpdateCompanyRatingAndValue(Company *c, bool update)
 }
 
 /**
+ * Remove trains of other companies that are on rail tiles of a company being removed.
+ * This frees their rail reservations and removes the trains before the tiles are cleared,
+ * so no train is left on a tile that no longer exists and no stale reservation remains.
+ * @param old_owner The company being removed.
+ */
+static void RemoveTrainsOnRemovedCompanyTiles(Owner old_owner)
+{
+	std::vector<Train *> trains;
+	for (Vehicle *v : Vehicle::Iterate()) {
+		if (v->owner == old_owner || v->type != VehicleType::Train) continue;
+		if (!IsRailTileOwnedBy(v->tile, old_owner)) continue;
+		Train *front = Train::From(v->First());
+		if (std::find(trains.begin(), trains.end(), front) == trains.end()) trains.push_back(front);
+	}
+
+	for (Train *t : trains) {
+		if (t->IsFrontEngine() && !t->vehstatus.Test(VehState::Crashed)) {
+			FreeTrainTrackReservation(t);
+			UpdateSignalsInBuffer();
+		}
+		delete t;
+	}
+}
+
+/**
  * Change the ownership of all the items of a company.
  * @param old_owner The company that gets removed.
  * @param new_owner The company to merge to, or INVALID_OWNER to remove the company.
@@ -382,11 +408,20 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 		}
 	}
 
+	/* Remove other companies' trains from the track of a company that is about to be removed. */
+	if (new_owner == INVALID_OWNER) RemoveTrainsOnRemovedCompanyTiles(old_owner);
+
 	{
 		for (Vehicle *v : Vehicle::Iterate()) {
 			if (v->owner == old_owner && IsCompanyBuildableVehicleType(v->type)) {
 				if (new_owner == INVALID_OWNER) {
-					if (v->Previous() == nullptr) delete v;
+					if (v->Previous() == nullptr) {
+						if (v->type == VehicleType::Train && !v->vehstatus.Test(VehState::Crashed)) {
+							Train *t = Train::From(v);
+							if (t->IsFrontEngine()) FreeTrainTrackReservation(t); // free reservations on other companies' track
+						}
+						delete v;
+					}
 				} else {
 					if (v->IsEngineCountable()) GroupStatistics::CountEngine(v, -1);
 					if (v->IsPrimaryVehicle()) GroupStatistics::CountVehicle(v, -1);
@@ -462,6 +497,21 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 		if (new_owner != INVALID_OWNER) GroupStatistics::UpdateAutoreplace(new_owner);
 	}
 
+	/* Track access granted by the old company moves with its track to the new owner.
+	 * Grants that the old company received end. */
+	if (new_owner != INVALID_OWNER) {
+		TrackAccessGrants grants;
+		for (const Company *company : Company::Iterate()) {
+			grants.granted_to[company->index.base()] = company->track_access;
+			grants.granted_by[company->index.base()] = company->track_access_by;
+		}
+		TransferTrackAccessGrants(old_owner, new_owner, grants);
+		for (Company *company : Company::Iterate()) {
+			company->track_access = grants.granted_to[company->index.base()];
+			company->track_access_by = grants.granted_by[company->index.base()];
+		}
+	}
+
 	/*  Change ownership of tiles */
 	{
 		for (const auto tile : Map::Iterate()) {
@@ -480,6 +530,25 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 					}
 				} else if (IsLevelCrossingTile(tile) && IsTileOwner(tile, new_owner)) {
 					UpdateLevelCrossing(tile);
+				}
+			}
+		}
+
+		if (new_owner == INVALID_OWNER) {
+			/* Flush changes from clearing the old company's tiles before updating related companies. */
+			UpdateSignalsInBuffer();
+
+			/* The old company is removed, so signal blocks shared with it change for other companies. */
+			for (const auto tile : Map::Iterate()) {
+				if (IsTileType(tile, TileType::Railway) && HasSignals(tile)) {
+					Owner owner = GetTileOwner(tile);
+					if (!Company::IsValidID(owner) || owner == old_owner || !RailOwnersShareSignalBlock(owner, old_owner)) continue;
+					for (Track track : GetTrackBits(tile)) {
+						if (IsSignalPresent(tile, SignalOnTrack(track))) SetSignalsOnBothDir(tile, track, owner);
+					}
+				} else if (IsLevelCrossingTile(tile)) {
+					Owner owner = GetTileOwner(tile);
+					if (Company::IsValidID(owner) && owner != old_owner && RailOwnersShareSignalBlock(owner, old_owner)) UpdateLevelCrossing(tile);
 				}
 			}
 		}
@@ -1960,6 +2029,18 @@ static const IntervalTimer<TimerGameCalendar> _calendar_inflation_monthly({Timer
 	}
 });
 
+/** Companies pay the monthly rent for track access to the track owner. */
+static void CompaniesPayTrackAccessRent()
+{
+	for (const Company *renter : Company::Iterate()) {
+		for (CompanyID owner = CompanyID::Begin(); owner < MAX_COMPANIES; ++owner) {
+			if (!renter->track_access_by.Test(owner) || !Company::IsValidID(owner)) continue;
+			SubtractMoneyFromCompany(renter->index, CommandCost(ExpensesType::Other, TRACK_ACCESS_MONTHLY_RENT));
+			SubtractMoneyFromCompany(owner, CommandCost(ExpensesType::Other, -TRACK_ACCESS_MONTHLY_RENT));
+		}
+	}
+}
+
 /**
  * Every economy month update of company economic data, plus economy fluctuations.
  */
@@ -1967,6 +2048,7 @@ static const IntervalTimer<TimerGameEconomy> _economy_companies_monthly({ TimerG
 {
 	CompaniesGenStatistics();
 	CompaniesPayInterest();
+	CompaniesPayTrackAccessRent();
 	HandleEconomyFluctuations();
 });
 

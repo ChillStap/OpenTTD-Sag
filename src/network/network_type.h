@@ -90,6 +90,8 @@ enum class NetworkAction : uint8_t {
 	CompanyNew, ///< A client created an joined a new company.
 	ClientKicked, ///< A client got kicked.
 	ChatExternal, ///< An external application sent a message over the admin port.
+	TrackAccessGranted, ///< A company allowed another company to use its rail track.
+	TrackAccessRevoked, ///< A company stopped another company from using its rail track.
 };
 
 /**

@@ -14,6 +14,7 @@
 #include "timetable.h"
 #include "strings_func.h"
 #include "company_func.h"
+#include "company_base.h"
 #include "dropdown_type.h"
 #include "dropdown_func.h"
 #include "textbuf_gui.h"
@@ -385,7 +386,7 @@ static Order GetOrderCmdFromTile(const Vehicle *v, TileIndex tile)
 	/* check rail waypoint */
 	if (IsRailWaypointTile(tile) &&
 			v->type == VehicleType::Train &&
-			IsTileOwner(tile, _local_company)) {
+			CanCompanyUseRailTile(GetTileOwner(tile), _local_company)) {
 		order.MakeGoToWaypoint(GetStationIndex(tile));
 		if (_settings_client.gui.new_nonstop != IsCtrlPressed()) order.SetNonStopType({OrderNonStopFlag::NonStop, OrderNonStopFlag::GoVia});
 		return order;

@@ -11,6 +11,7 @@
 #include "debug.h"
 #include "command_func.h"
 #include "company_func.h"
+#include "company_base.h"
 #include "news_func.h"
 #include "strings_func.h"
 #include "timetable.h"
@@ -764,8 +765,10 @@ CommandCost CmdInsertOrder(DoCommandFlags flags, VehicleID veh, VehicleOrderID s
 				case VehicleType::Train: {
 					if (!wp->facilities.Test(StationFacility::Train)) return CommandCost(STR_ERROR_CAN_T_ADD_ORDER, STR_ERROR_NO_RAIL_WAYPOINT);
 
-					ret = CheckOwnership(wp->owner);
-					if (ret.Failed()) return ret;
+					if (!CanCompanyUseRailTile(wp->owner, _current_company)) {
+						ret = CheckOwnership(wp->owner);
+						if (ret.Failed()) return ret;
+					}
 					break;
 				}
 
@@ -2120,10 +2123,17 @@ bool ProcessOrders(Vehicle *v)
 	bool may_reverse = v->current_order.IsType(OT_NOTHING);
 	Vehicle *moving_front = v->GetMovingFront();
 
+	bool reached_rail_waypoint = false;
+	Owner reached_waypoint_owner = INVALID_OWNER;
+
 	/* Check if we've reached a 'via' destination. */
 	if (((v->current_order.IsType(OT_GOTO_STATION) && v->current_order.GetNonStopType().Test(OrderNonStopFlag::GoVia)) || v->current_order.IsType(OT_GOTO_WAYPOINT)) &&
 			IsTileType(moving_front->tile, TileType::Station) &&
 			v->current_order.GetDestination() == GetStationIndex(moving_front->tile)) {
+		if (v->type == VehicleType::Train && v->current_order.IsType(OT_GOTO_WAYPOINT) && IsRailWaypointTile(moving_front->tile)) {
+			reached_rail_waypoint = true;
+			reached_waypoint_owner = GetTileOwner(moving_front->tile);
+		}
 		v->DeleteUnreachedImplicitOrders();
 		/* We set the last visited station here because we do not want
 		 * the train to stop at this 'via' station if the next order
@@ -2137,6 +2147,18 @@ bool ProcessOrders(Vehicle *v)
 	/* Get the current order */
 	assert(v->cur_implicit_order_index == 0 || v->cur_implicit_order_index < v->GetNumOrders());
 	v->UpdateRealOrderIndex();
+
+	if (reached_rail_waypoint) {
+		/* A chain of consecutive owner waypoints is complete when the next order is
+		 * not another rail waypoint of the same company. */
+		const Order *next_order = v->GetOrder(v->cur_real_order_index);
+		bool chain_continues = false;
+		if (next_order != nullptr && next_order->IsType(OT_GOTO_WAYPOINT)) {
+			const Waypoint *next_wp = Waypoint::GetIfValid(next_order->GetDestination().ToStationID());
+			chain_continues = next_wp != nullptr && next_wp->owner == reached_waypoint_owner && !HasBit(next_wp->waypoint_flags, WPF_ROAD);
+		}
+		if (!chain_continues) v->track_access_checkpoints.Set(reached_waypoint_owner);
+	}
 
 	const Order *order = v->GetOrder(v->cur_real_order_index);
 	if (order != nullptr && order->IsType(OT_IMPLICIT)) {

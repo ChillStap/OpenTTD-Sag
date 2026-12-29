@@ -13,6 +13,7 @@
 #include "sprite.h"
 #include "track_type.h"
 #include "command_type.h"
+#include "company_type.h"
 #include "order_base.h"
 #include "cargopacket.h"
 #include "newgrf_type.h"
@@ -284,6 +285,7 @@ public:
 	uint16_t random_bits = 0; ///< Bits used for randomized variational spritegroups.
 
 	StationID last_station_visited = StationID::Invalid(); ///< The last station we stopped at.
+	CompanyMask track_access_checkpoints{}; ///< Companies whose checkpoint waypoint chain this vehicle has completed.
 	StationID last_loading_station = StationID::Invalid(); ///< Last station the vehicle has stopped at and could possibly leave from with any cargo loaded.
 	TimerGameTick::TickCounter last_loading_tick{}; ///< Last TimerGameTick::counter tick that the vehicle has stopped at a station and could possibly leave with any cargo loaded.
 

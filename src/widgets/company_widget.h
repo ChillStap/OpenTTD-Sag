@@ -44,6 +44,9 @@ enum CompanyWidgets : WidgetID {
 	WID_C_SELECT_GIVE_MONEY,          ///< Selection widget for the give money button.
 	WID_C_GIVE_MONEY,                 ///< Button to give money.
 
+	WID_C_SELECT_TRACK_ACCESS,        ///< Selection widget for the track access button.
+	WID_C_TRACK_ACCESS,               ///< Button to grant or revoke track access.
+
 	WID_C_SELECT_HOSTILE_TAKEOVER,    ///< Selection widget for the hostile takeover button.
 	WID_C_HOSTILE_TAKEOVER,           ///< Button to hostile takeover another company.
 

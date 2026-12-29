@@ -42,6 +42,13 @@
 #include "timer/timer_game_tick.h"
 #include "timer/timer_window.h"
 #include "road_gui.h"
+#include "train.h"
+#include "pathfinder/follow_track.hpp"
+#include "road_map.h"
+#include "station_map.h"
+#include "tunnelbridge_map.h"
+#include "waypoint_base.h"
+#include "track_access.h"
 
 #include "widgets/company_widget.h"
 #include "widgets/statusbar_widget.h"
@@ -85,6 +92,12 @@ Company::Company(CompanyID index, StringID name_1, bool is_ai) : CompanyPool::Po
 Company::~Company()
 {
 	if (CleaningPool()) return;
+
+	/* Remove all track access grants that involve this company. */
+	for (Company *c : Company::Iterate()) {
+		c->track_access.Reset(this->index);
+		c->track_access_by.Reset(this->index);
+	}
 
 	CloseCompanyWindows(this->index);
 }
@@ -1384,6 +1397,157 @@ CommandCost CmdGiveMoney(DoCommandFlags flags, Money money, CompanyID dest_compa
 
 	/* Subtract money from local-company */
 	return amount;
+}
+
+/**
+ * Check if a tile is a rail tile owned by the given company.
+ * @param tile The tile to check.
+ * @param owner The company owning the tile.
+ * @return \c true if the tile carries rail and is owned by \a owner.
+ */
+bool IsRailTileOwnedBy(TileIndex tile, Owner owner)
+{
+	switch (GetTileType(tile)) {
+		case TileType::Railway:
+			return GetTileOwner(tile) == owner;
+		case TileType::Station:
+			return HasStationRail(tile) && GetTileOwner(tile) == owner;
+		case TileType::TunnelBridge:
+			return GetTunnelBridgeTransportType(tile) == TransportType::Rail && GetTileOwner(tile) == owner;
+		case TileType::Road:
+			return IsLevelCrossing(tile) && GetTileOwner(tile) == owner;
+		default:
+			return false;
+	}
+}
+
+/**
+ * Check if a company has a train on rail tiles owned by another company.
+ * @param renter The company using the track.
+ * @param owner The company owning the track.
+ * @return \c true if a renter train is on an owner rail tile.
+ */
+static bool CompanyHasTrainOnTrack(CompanyID renter, Owner owner)
+{
+	for (const Vehicle *v : Vehicle::Iterate()) {
+		if (v->owner == renter && v->type == VehicleType::Train && IsRailTileOwnedBy(v->tile, owner)) return true;
+	}
+	return false;
+}
+
+/**
+ * Check if a company has a rail reservation on tiles owned by another company.
+ * @param renter The company using the track.
+ * @param owner The company owning the track.
+ * @return \c true if a renter reservation reaches an owner rail tile.
+ */
+static bool CompanyHasReservationOnTrack(CompanyID renter, Owner owner)
+{
+	for (const Train *t : Train::Iterate()) {
+		if (t->owner != renter || !t->IsFrontEngine()) continue;
+		const Train *moving_front = t->GetMovingFront();
+		TileIndex tile = moving_front->tile;
+		Trackdir td = moving_front->GetVehicleTrackdir();
+		if (!IsValidTrackdir(td)) continue;
+
+		if (IsRailTileOwnedBy(tile, owner) && HasReservedTracks(tile, TrackdirToTrack(td))) return true;
+
+		CFollowTrackRail ft(t->owner, GetAllCompatibleRailTypes(t->railtypes), true);
+		while (ft.Follow(tile, td)) {
+			tile = ft.new_tile;
+			TrackdirBits reserved = ft.new_td_bits & TrackBitsToTrackdirBits(GetReservedTrackbits(tile));
+			if (reserved.None()) break;
+			td = FindFirstTrackdir(reserved);
+			if (IsRailTileOwnedBy(tile, owner)) return true;
+			if (IsRailDepotTile(tile)) break;
+		}
+	}
+	return false;
+}
+
+/**
+ * Check if an order goes to a rail waypoint of the given company.
+ * @param order The order to check.
+ * @param owner The owner of the waypoint.
+ * @return \c true if the order is a go-to order for a rail waypoint of \a owner.
+ */
+static bool IsOrderToOwnerRailWaypoint(const Order *order, Owner owner)
+{
+	if (order == nullptr || !order->IsType(OT_GOTO_WAYPOINT)) return false;
+	const Waypoint *wp = Waypoint::GetIfValid(order->GetDestination().ToStationID());
+	return wp != nullptr && wp->owner == owner && !HasBit(wp->waypoint_flags, WPF_ROAD);
+}
+
+/**
+ * Check if a company has a train that may still enter another company's rail track
+ * after a revoke: a train that passed the owner's checkpoint (until it enters its own
+ * depot), or a train with a current or upcoming order to a rail waypoint of the owner.
+ * The current order is the order at cur_real_order_index, so orders the train already
+ * passed are ignored.
+ * @param renter The company using the track.
+ * @param owner The owner of the track.
+ * @return \c true if a renter train may still enter the owner's rail track.
+ */
+static bool CompanyMayStillEnterTrack(CompanyID renter, Owner owner)
+{
+	for (const Train *t : Train::Iterate()) {
+		if (t->owner != renter || !t->IsFrontEngine()) continue;
+		TrackAccessTrainState state;
+		state.passed_checkpoint = t->track_access_checkpoints.Test(owner);
+		for (VehicleOrderID i = t->cur_real_order_index; i < t->GetNumOrders(); ++i) {
+			if (IsOrderToOwnerRailWaypoint(t->GetOrder(i), owner)) {
+				state.has_order_to_owner_rail_waypoint = true;
+				break;
+			}
+		}
+		if (TrackAccessTrainMayStillEnterOwnerTrack(state)) return true;
+	}
+	return false;
+}
+
+/**
+ * Give or revoke track access to another company.
+ * The current company stays the owner of its track. Access can only be revoked
+ * when the other company has no train or reservation on the track and no train
+ * may still enter the track.
+ * @param flags operation to perform
+ * @param other_company the company that gets or loses access
+ * @param allow true to grant access, false to revoke it
+ * @return the cost of this operation or an error
+ */
+CommandCost CmdSetTrackAccess(DoCommandFlags flags, CompanyID other_company, bool allow)
+{
+	if (allow && !_settings_game.economy.track_access) return CommandCost(STR_ERROR_TRACK_ACCESS_DISABLED);
+	if (!Company::IsValidID(other_company) || other_company == _current_company) return CMD_ERROR;
+
+	Company *c = Company::Get(_current_company);
+
+	if (!allow && TrackAccessRevokeBlocked(c->track_access.Test(other_company),
+			CompanyHasTrainOnTrack(other_company, _current_company),
+			CompanyHasReservationOnTrack(other_company, _current_company),
+			CompanyMayStillEnterTrack(other_company, _current_company))) {
+		return CommandCost(STR_ERROR_TRACK_ACCESS_IN_USE);
+	}
+
+	if (flags.Test(DoCommandFlag::Execute)) {
+		Company *renter = Company::Get(other_company);
+		if (allow) {
+			c->track_access.Set(other_company);
+			renter->track_access_by.Set(_current_company);
+		} else {
+			c->track_access.Reset(other_company);
+			renter->track_access_by.Reset(_current_company);
+		}
+		SetWindowClassesDirty(WindowClass::Company);
+
+		if (_networking) {
+			std::string owner_name = GetString(STR_COMPANY_NAME, _current_company);
+			std::string renter_name = GetString(STR_COMPANY_NAME, other_company);
+			NetworkTextMessage(allow ? NetworkAction::TrackAccessGranted : NetworkAction::TrackAccessRevoked, GetDrawStringCompanyColour(_current_company), false, owner_name, renter_name);
+		}
+	}
+
+	return CommandCost();
 }
 
 /**

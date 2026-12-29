@@ -207,8 +207,9 @@ static PBSTileInfo FollowReservation(Owner o, RailTypes rts, TileIndex tile, Tra
 	 * is not ours in this case, so exit. */
 	if (!HasReservedTracks(tile, TrackdirToTrack(trackdir))) return PBSTileInfo(tile, trackdir, false);
 
-	/* Do not disallow 90 deg turns as the setting might have changed between reserving and now. */
-	CFollowTrackRail ft(o, rts);
+	/* Do not disallow 90 deg turns as the setting might have changed between reserving and now.
+	 * A reservation may cross company borders because of track access, so ignore the track owner. */
+	CFollowTrackRail ft(o, rts, true);
 	while (ft.Follow(tile, trackdir)) {
 		TrackdirBits reserved = ft.new_td_bits & TrackBitsToTrackdirBits(GetReservedTrackbits(ft.new_tile));
 

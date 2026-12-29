@@ -128,6 +128,9 @@ struct CompanyProperties {
 	EngineRenewList all_engine_renew_list{}; ///< Engine renewals of this company for all vehicles.
 	EngineRenewList ungrouped_engine_renew_list{}; ///< Engine renewals of this company for ungrouped vehicles.
 	CompanySettings settings{}; ///< settings specific for each company
+
+	CompanyMask track_access{}; ///< Companies allowed to use this company's rail track.
+	CompanyMask track_access_by{}; ///< Companies that allowed this company to use their rail track.
 };
 
 struct Company : CompanyProperties, CompanyPool::PoolItem<&_company_pool> {
@@ -199,6 +202,34 @@ struct Company : CompanyProperties, CompanyPool::PoolItem<&_company_pool> {
 
 	static void PostDestructor(size_t index);
 };
+
+/** Fixed monthly rent paid by a company that uses another company's rail track. */
+static constexpr Money TRACK_ACCESS_MONTHLY_RENT = 1000;
+
+/**
+ * Check if \a user may run trains on the rail track owned by \a tile_owner.
+ * @param tile_owner The owner of the rail tile.
+ * @param user The company that wants to use the tile.
+ * @return \c true iff the tile may be used.
+ */
+inline bool CanCompanyUseRailTile(Owner tile_owner, Owner user)
+{
+	if (tile_owner == user) return true;
+	if (!Company::IsValidID(tile_owner) || !Company::IsValidID(user)) return false;
+	return Company::Get(tile_owner)->track_access.Test(user);
+}
+
+/**
+ * Check if rail tiles owned by \a a and \a b belong to the same signal block.
+ * The relation is symmetric so every signal update sees the same block.
+ * @return \c true iff the tiles must be treated as one signal block.
+ */
+inline bool RailOwnersShareSignalBlock(Owner a, Owner b)
+{
+	if (a == b) return true;
+	if (!Company::IsValidID(a) || !Company::IsValidID(b)) return false;
+	return Company::Get(a)->track_access.Test(b) || Company::Get(b)->track_access.Test(a);
+}
 
 Money CalculateCompanyValue(const Company *c, bool including_loan = true);
 Money CalculateHostileTakeoverValue(const Company *c);

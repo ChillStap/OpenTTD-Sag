@@ -69,6 +69,7 @@ int GetTrainStopLocation(StationID station_id, TileIndex tile, const Train *movi
 void GetTrainSpriteSize(EngineID engine, uint &width, uint &height, int &xoffs, int &yoffs, EngineImageType image_type);
 
 bool TrainOnCrossing(TileIndex tile);
+bool TrainCanUseLeasedRailTile(const Train *t, Owner tile_owner, TileIndex from_tile);
 void NormalizeTrainVehInDepot(const Train *u);
 bool IsTrainFullyInDepot(const Train *v);
 

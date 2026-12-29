@@ -17,6 +17,7 @@
 
 bool CheckTakeoverVehicleLimit(CompanyID cbig, CompanyID small);
 void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner);
+bool IsRailTileOwnedBy(TileIndex tile, Owner owner);
 std::array<StringParameter, 2> GetParamsForOwnedBy(Owner owner, TileIndex tile);
 void SetLocalCompany(CompanyID new_company, bool switching_game = false);
 void ShowBuyCompanyDialog(CompanyID company, bool hostile_takeover);

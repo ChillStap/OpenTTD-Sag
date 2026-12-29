@@ -266,12 +266,26 @@ enum class SigFlag : uint8_t {
 using SigFlags = EnumBitSet<SigFlag, uint16_t>;
 
 /**
+ * Check if two rail tiles share a signal block, without assuming both tiles have an owner.
+ * Houses and industries have no owner, so no signal block can cross their border.
+ * @param a First tile.
+ * @param b Second tile.
+ * @return \c true iff the tiles are adjacent and must be treated as one signal block.
+ */
+static inline bool RailTileOwnersShareSignalBlock(TileIndex a, TileIndex b)
+{
+	if (!IsValidTile(a) || !IsValidTile(b)) return false;
+	if (IsTileType(a, TileType::House) || IsTileType(a, TileType::Industry)) return false;
+	if (IsTileType(b, TileType::House) || IsTileType(b, TileType::Industry)) return false;
+	return RailOwnersShareSignalBlock(GetTileOwner(a), GetTileOwner(b));
+}
+
+/**
  * Search signal block
  *
- * @param owner owner whose signals we are updating
  * @return SigFlags
  */
-static SigFlags ExploreSegment(Owner owner)
+static SigFlags ExploreSegment()
 {
 	SigFlags flags{};
 
@@ -284,8 +298,6 @@ static SigFlags ExploreSegment(Owner owner)
 
 		switch (GetTileType(tile)) {
 			case TileType::Railway: {
-				if (GetTileOwner(tile) != owner) continue; // do not propagate signals on others' tiles (remove for tracksharing)
-
 				if (IsRailDepot(tile)) {
 					if (enterdir == DiagDirection::Invalid) { // from 'inside' - train just entered or left the depot
 						if (!flags.Test(SigFlag::Train) && HasVehicleOnTile(tile, IsTrainAndNotInDepot)) flags.Set(SigFlag::Train);
@@ -352,6 +364,7 @@ static SigFlags ExploreSegment(Owner owner)
 				for (DiagDirection dir : EnumRange(DiagDirection::End)) { // test all possible exit directions
 					if (dir != enterdir && tracks.Any(_enterdir_to_trackbits[dir])) { // any accessible track?
 						TileIndex newtile = tile + TileOffsByDiagDir(dir);  // new tile to check
+						if (!RailTileOwnersShareSignalBlock(tile, newtile)) continue; // no shared track access across this border
 						DiagDirection newdir = ReverseDiagDir(dir); // direction we are entering from
 						if (!MaybeAddToTodoSet(newtile, newdir, tile, dir)) return flags | SigFlag::Full;
 					}
@@ -362,7 +375,6 @@ static SigFlags ExploreSegment(Owner owner)
 
 			case TileType::Station:
 				if (!HasStationRail(tile)) continue;
-				if (GetTileOwner(tile) != owner) continue;
 				if (DiagDirToAxis(enterdir) != GetRailStationAxis(tile)) continue; // different axis
 				if (IsStationTileBlocked(tile)) continue; // 'eye-candy' station tile
 
@@ -372,7 +384,6 @@ static SigFlags ExploreSegment(Owner owner)
 
 			case TileType::Road:
 				if (!IsLevelCrossing(tile)) continue;
-				if (GetTileOwner(tile) != owner) continue;
 				if (DiagDirToAxis(enterdir) == GetCrossingRoadAxis(tile)) continue; // different axis
 
 				if (!flags.Test(SigFlag::Train) && HasVehicleOnTile(tile, IsTrainAndNotInDepot)) flags.Set(SigFlag::Train);
@@ -380,7 +391,6 @@ static SigFlags ExploreSegment(Owner owner)
 				break;
 
 			case TileType::TunnelBridge: {
-				if (GetTileOwner(tile) != owner) continue;
 				if (GetTunnelBridgeTransportType(tile) != TransportType::Rail) continue;
 				DiagDirection dir = GetTunnelBridgeDirection(tile);
 
@@ -403,6 +413,7 @@ static SigFlags ExploreSegment(Owner owner)
 				continue; // continue the while() loop
 		}
 
+		if (!RailTileOwnersShareSignalBlock(tile, oldtile)) continue; // no shared track access across this border
 		if (!MaybeAddToTodoSet(tile, enterdir, oldtile, exitdir)) return flags | SigFlag::Full;
 	}
 
@@ -526,27 +537,30 @@ static SigSegState UpdateSignalsInBuffer(Owner owner)
 				if (TrackdirBitsToTrackBits(GetTileTrackStatus(tile, TransportType::Rail, RoadTramType::Invalid).trackdirs).Any(_enterdir_to_trackbits[dir])) {
 					/* only add to set when there is some 'interesting' track */
 					_tbdset.Add(tile, dir);
-					_tbdset.Add(tile + TileOffsByDiagDir(dir), ReverseDiagDir(dir));
+					TileIndex next = tile + TileOffsByDiagDir(dir);
+					if (RailTileOwnersShareSignalBlock(tile, next)) _tbdset.Add(next, ReverseDiagDir(dir));
 					break;
 				}
 				[[fallthrough]];
 
-			default:
+			default: {
 				/* jump to next tile */
+				TileIndex prev = tile;
 				tile = tile + TileOffsByDiagDir(dir);
 				dir = ReverseDiagDir(dir);
-				if (TrackdirBitsToTrackBits(GetTileTrackStatus(tile, TransportType::Rail, RoadTramType::Invalid).trackdirs).Any(_enterdir_to_trackbits[dir])) {
+				if (RailTileOwnersShareSignalBlock(prev, tile) && TrackdirBitsToTrackBits(GetTileTrackStatus(tile, TransportType::Rail, RoadTramType::Invalid).trackdirs).Any(_enterdir_to_trackbits[dir])) {
 					_tbdset.Add(tile, dir);
 					break;
 				}
 				/* happens when removing a rail that wasn't connected at one or both sides */
 				continue; // continue the while() loop
+			}
 		}
 
 		assert(!_tbdset.Overflowed()); // it really shouldn't overflow by these one or two items
 		assert(!_tbdset.IsEmpty()); // it wouldn't hurt anyone, but shouldn't happen too
 
-		SigFlags flags = ExploreSegment(owner);
+		SigFlags flags = ExploreSegment();
 
 		if (first) {
 			first = false;

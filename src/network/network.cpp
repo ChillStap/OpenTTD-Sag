@@ -279,6 +279,8 @@ void NetworkTextMessage(NetworkAction action, ExtendedTextColour colour, bool se
 		case NetworkAction::ChatTeam: builder += GetString(self_send ? STR_NETWORK_CHAT_TO_COMPANY : STR_NETWORK_CHAT_COMPANY, name, str); break;
 		case NetworkAction::ChatClient: builder += GetString(self_send ? STR_NETWORK_CHAT_TO_CLIENT  : STR_NETWORK_CHAT_CLIENT, name, str);  break;
 		case NetworkAction::ChatExternal: builder += GetString(STR_NETWORK_CHAT_EXTERNAL, std::move(data), name, str); break;
+		case NetworkAction::TrackAccessGranted: builder += GetString(STR_NETWORK_MESSAGE_TRACK_ACCESS_GRANTED, name, str); break;
+		case NetworkAction::TrackAccessRevoked: builder += GetString(STR_NETWORK_MESSAGE_TRACK_ACCESS_REVOKED, name, str); break;
 		default: builder += GetString(STR_NETWORK_CHAT_ALL, name, str); break;
 	}
 

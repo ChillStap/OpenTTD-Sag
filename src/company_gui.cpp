@@ -1906,6 +1906,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_GIVE_MONEY),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_GIVE_MONEY), SetStringTip(STR_COMPANY_VIEW_GIVE_MONEY_BUTTON, STR_COMPANY_VIEW_GIVE_MONEY_TOOLTIP),
 						EndContainer(),
+						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_TRACK_ACCESS),
+							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_TRACK_ACCESS), SetStringTip(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT, STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP),
+						EndContainer(),
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_MULTIPLAYER),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_COMPANY_JOIN), SetStringTip(STR_COMPANY_VIEW_JOIN, STR_COMPANY_VIEW_JOIN_TOOLTIP),
 						EndContainer(),
@@ -1978,6 +1981,13 @@ struct CompanyWindow : Window
 			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_RELOCATE)->SetDisplayedPlane((!local || c->location_of_HQ == INVALID_TILE) ? CWP_RELOCATE_HIDE : CWP_RELOCATE_SHOW);
 			/* Enable/disable 'Give money' button. */
 			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_GIVE_MONEY)->SetDisplayedPlane((local || _local_company == COMPANY_SPECTATOR || !_settings_game.economy.give_money) ? SZSP_NONE : 0);
+			/* Enable/disable 'Track access' button and show its current state. */
+			bool granted = !local && Company::IsValidID(_local_company) && Company::Get(_local_company)->track_access.Test(c->index);
+			bool can_manage_track_access = !local && Company::IsValidID(_local_company) && (_settings_game.economy.track_access || granted);
+			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_TRACK_ACCESS)->SetDisplayedPlane(can_manage_track_access ? 0 : SZSP_NONE);
+			if (can_manage_track_access) {
+				this->GetWidget<NWidgetCore>(WID_C_TRACK_ACCESS)->SetString(granted ? STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE : STR_COMPANY_VIEW_TRACK_ACCESS_GRANT);
+			}
 			/* Enable/disable 'Hostile Takeover' button. */
 			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_HOSTILE_TAKEOVER)->SetDisplayedPlane((local || _local_company == COMPANY_SPECTATOR || !c->is_ai || _networking) ? SZSP_NONE : 0);
 
@@ -2041,6 +2051,7 @@ struct CompanyWindow : Window
 			case WID_C_RELOCATE_HQ:
 			case WID_C_VIEW_INFRASTRUCTURE:
 			case WID_C_GIVE_MONEY:
+			case WID_C_TRACK_ACCESS:
 			case WID_C_HOSTILE_TAKEOVER:
 			case WID_C_COMPANY_JOIN:
 				size.width = GetStringBoundingBox(STR_COMPANY_VIEW_VIEW_HQ_BUTTON).width;
@@ -2048,6 +2059,8 @@ struct CompanyWindow : Window
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_RELOCATE_HQ).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_INFRASTRUCTURE_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_GIVE_MONEY_BUTTON).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_HOSTILE_TAKEOVER_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_JOIN).width);
 				size.width += padding.width;
@@ -2231,6 +2244,13 @@ struct CompanyWindow : Window
 				ShowQueryString({}, STR_COMPANY_VIEW_GIVE_MONEY_QUERY_CAPTION, 30, this, CS_NUMERAL, {});
 				this->query_widget = WID_C_GIVE_MONEY;
 				break;
+
+			case WID_C_TRACK_ACCESS: {
+				if (!Company::IsValidID(_local_company)) break;
+				bool granted = Company::Get(_local_company)->track_access.Test(this->window_number);
+				Command<Commands::SetTrackAccess>::Post(STR_ERROR_CAN_T_SET_TRACK_ACCESS, this->window_number, !granted);
+				break;
+			}
 
 			case WID_C_HOSTILE_TAKEOVER:
 				ShowBuyCompanyDialog(this->window_number, true);

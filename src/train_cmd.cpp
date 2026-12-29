@@ -39,6 +39,7 @@
 #include "station_func.h"
 #include "train.h"
 #include "train_cmd.h"
+#include "waypoint_base.h"
 #include "tunnelbridge_map.h"
 #include "misc_cmd.h"
 #include "script/api/script_event_types.hpp"
@@ -3134,15 +3135,51 @@ static void TrainEnterStation(Train *consist, StationID station)
 }
 
 /**
+ * Check if a train may use a rail tile owned by another company.
+ * Access must be granted by the owner. In addition, the train must pass the
+ * owner's chain of consecutive rail waypoints (the checkpoints) before it can
+ * use the owner's track, unless it is currently heading for an owner waypoint.
+ * @param t The train that wants to use the tile.
+ * @param tile_owner The owner of the rail tile.
+ * @param from_tile The tile the train is on now, or INVALID_TILE if unknown.
+ * @return \c true iff the train may use the tile.
+ */
+bool TrainCanUseLeasedRailTile(const Train *t, Owner tile_owner, TileIndex from_tile)
+{
+	const Train *front = t->First();
+	if (tile_owner == front->owner) return true;
+	if (!CanCompanyUseRailTile(tile_owner, front->owner)) return false;
+
+	/* A train that is already on the owner's track may stay on it, for example
+	 * after a station stop, so it can leave safely. */
+	if (from_tile != INVALID_TILE && IsRailTileOwnedBy(from_tile, tile_owner)) return true;
+
+	/* The train may use the track after it passed the owner's whole checkpoint
+	 * chain, until it enters its own depot. */
+	if (front->track_access_checkpoints.Test(tile_owner)) return true;
+
+	/* Let the train in when it is on its way to an owner checkpoint waypoint,
+	 * including one later in its orders (consistent with the revoke check). */
+	for (VehicleOrderID i = front->cur_real_order_index; i < front->GetNumOrders(); ++i) {
+		const Order *o = front->GetOrder(i);
+		if (o == nullptr || !o->IsType(OT_GOTO_WAYPOINT)) continue;
+		const Waypoint *dest = Waypoint::GetIfValid(o->GetDestination().ToStationID());
+		if (dest != nullptr && dest->owner == tile_owner && !HasBit(dest->waypoint_flags, WPF_ROAD)) return true;
+	}
+	return false;
+}
+
+/**
  * Check if the vehicle is compatible with the specified tile.
  * @param v The train to check.
  * @param tile The tile to check.
  * @param check_railtype Should we check the railtype for compatibility?
+ * @param from_tile The tile the train is on now, or INVALID_TILE if unknown.
  * @return \c true iff the tile is compatible with the train.
  */
-static inline bool CheckCompatibleRail(const Train *v, TileIndex tile, bool check_railtype)
+static inline bool CheckCompatibleRail(const Train *v, TileIndex tile, bool check_railtype, TileIndex from_tile)
 {
-	return IsTileOwner(tile, v->owner) &&
+	return TrainCanUseLeasedRailTile(v, GetTileOwner(tile), from_tile) &&
 			(!check_railtype || !v->IsFrontEngine() || v->compatible_railtypes.Test(GetRailType(tile)));
 }
 
@@ -3442,7 +3479,7 @@ bool TrainController(Train *v, Vehicle *nomove, bool reverse)
 
 				/* Check if the new tile constrains tracks that are compatible
 				 * with the current train, if not, bail out. */
-				if (!CheckCompatibleRail(v->First(), gp.new_tile, v->IsMovingFront())) goto invalid_rail;
+				if (!CheckCompatibleRail(v->First(), gp.new_tile, v->IsMovingFront(), gp.old_tile)) goto invalid_rail;
 
 				TrackBits chosen_track;
 				if (v->IsMovingFront()) {
@@ -3572,6 +3609,9 @@ bool TrainController(Train *v, Vehicle *nomove, bool reverse)
 					if (v->GetMovingNext() == nullptr) ClearPathReservation(v, v->tile, v->GetVehicleTrackdir());
 
 					v->tile = gp.new_tile;
+
+					/* Entering own depot starts a new trip; it needs a checkpoint again. */
+					if (IsRailDepotTile(gp.new_tile) && GetTileOwner(gp.new_tile) == first->owner) first->track_access_checkpoints.Reset();
 
 					if (GetTileRailType(gp.new_tile) != GetTileRailType(gp.old_tile)) {
 						first->ConsistChanged(CCF_TRACK);
@@ -3966,8 +4006,8 @@ static TileIndex TrainApproachingCrossingTile(const Train *moving_front)
 
 	/* not a crossing || wrong axis || unusable rail (wrong type or owner) */
 	if (!IsLevelCrossingTile(tile) || DiagDirToAxis(dir) == GetCrossingRoadAxis(tile) ||
-			!CheckCompatibleRail(moving_front->First(), tile, true)) {
-		return INVALID_TILE;
+						!CheckCompatibleRail(moving_front->First(), tile, true, moving_front->tile)) {
+			return INVALID_TILE;
 	}
 
 	return tile;
@@ -4019,7 +4059,7 @@ static bool TrainCheckIfLineEnds(Train *moving_front, bool reverse)
 	}
 
 	/* no suitable trackbits at all || unusable rail (wrong type or owner) */
-	if (bits.None() || !CheckCompatibleRail(consist, tile, true)) {
+	if (bits.None() || !CheckCompatibleRail(consist, tile, true, moving_front->tile)) {
 		return TrainApproachingLineEnd(moving_front, false, reverse);
 	}
 
