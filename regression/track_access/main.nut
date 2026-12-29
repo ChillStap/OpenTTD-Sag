@@ -225,16 +225,17 @@ class TrackAccess extends GSController {
 	}
 
 	function NetworkServerTest() {
-		/* The network fixture starts paused with a company about to go bankrupt. */
+		/* The network fixture starts paused with a bankruptcy buyout pending. */
 		if (GSGame.IsPaused()) GSGame.Unpause();
 
-		/* Wait for a real client to join before the scenario starts. */
+		/* Wait for two real clients to join before the scenario starts. */
 		if (!this.WaitFor(function() {
+			local active = 0;
 			local list = GSClientList();
 			for (local id = list.Begin(); !list.IsEnd(); id = list.Next()) {
-				if (id >= GSClient.CLIENT_FIRST && GSClient.IsActive(id)) return true;
+				if (id >= GSClient.CLIENT_FIRST && GSClient.IsActive(id)) active++;
 			}
-			return false;
+			return active >= 2;
 		}, 600)) {
 			this.Log("NET: client join timeout");
 			return;

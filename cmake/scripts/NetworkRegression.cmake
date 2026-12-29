@@ -83,7 +83,8 @@ endfunction()
 
 function(kill_all)
     kill_pid_file("${WORK_ROOT}/srv/pid")
-    kill_pid_file("${WORK_ROOT}/cli/pid")
+    kill_pid_file("${WORK_ROOT}/cli1/pid")
+    kill_pid_file("${WORK_ROOT}/cli2/pid")
 endfunction()
 
 function(read_logs out)
@@ -95,6 +96,22 @@ function(read_logs out)
         endif()
     endforeach()
     set(${out} "${text}" PARENT_SCOPE)
+endfunction()
+
+function(read_client_state save_file chk_dir out_log)
+    set(log_text "")
+    if(EXISTS "${save_file}")
+        execute_process(COMMAND "${OPENTTD_EXECUTABLE}"
+            -c "${chk_dir}/openttd.cfg"
+            -g "${save_file}"
+            -snull -mnull -vnull:ticks=20 -Q
+            WORKING_DIRECTORY "${chk_dir}"
+        )
+        if(EXISTS "${chk_dir}/check.log")
+            file(READ "${chk_dir}/check.log" log_text)
+        endif()
+    endif()
+    set(${out_log} "${log_text}" PARENT_SCOPE)
 endfunction()
 
 function(wait_for_any out timeout_ms)
@@ -147,14 +164,16 @@ endfunction()
 file(REMOVE_RECURSE "${WORK_ROOT}")
 file(MAKE_DIRECTORY
     "${WORK_ROOT}/srv"
-    "${WORK_ROOT}/cli"
-    "${WORK_ROOT}/chk/scripts"
+    "${WORK_ROOT}/cli1"
+    "${WORK_ROOT}/cli2"
+    "${WORK_ROOT}/chk1/scripts"
+    "${WORK_ROOT}/chk2/scripts"
 )
 
 if(NOT EXPECT_TIMEOUT)
-    # Prepare a fixture copy where company C is six months into bankruptcy and
-    # the economy date is near the next month boundary. A dedicated server runs
-    # in real time, so waiting seven full game months is too slow.
+    # Prepare a fixture copy where company C is in its seventh bankruptcy month
+    # with a buyout offer pending. A dedicated server runs in real time, so
+    # waiting seven full game months is too slow.
     file(MAKE_DIRECTORY "${WORK_ROOT}/prep/game/gs")
     set(TRACK_ACCESS_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../regression/track_access")
     configure_file("${TRACK_ACCESS_SOURCE_DIR}/info.nut" "${WORK_ROOT}/prep/game/gs/info.nut" COPYONLY)
@@ -181,18 +200,19 @@ if(NOT EXPECT_TIMEOUT)
 endif()
 
 find_free_port(PORT)
-set(CONFIG_TEXT "[network]\nserver_port = ${PORT}\nclient_name = NetTestClient\n")
-foreach(dir srv cli chk)
-    file(WRITE "${WORK_ROOT}/${dir}/openttd.cfg" "${CONFIG_TEXT}")
+file(WRITE "${WORK_ROOT}/srv/openttd.cfg" "[network]\nserver_port = ${PORT}\n")
+foreach(i RANGE 1 2)
+    file(WRITE "${WORK_ROOT}/cli${i}/openttd.cfg" "[network]\nserver_port = ${PORT}\nclient_name = NetTestClient${i}\n")
+    file(WRITE "${WORK_ROOT}/chk${i}/openttd.cfg" "[network]\nserver_port = ${PORT}\n")
+    file(WRITE "${WORK_ROOT}/chk${i}/scripts/game_start.scr" "script check.log\ndump_track_access\nscript\n")
 endforeach()
-file(WRITE "${WORK_ROOT}/chk/scripts/game_start.scr" "script check.log\ndump_track_access\nscript\n")
 
 if(CMAKE_HOST_WIN32)
     set(LAUNCH_SERVER "${WORK_ROOT}/run_server.ps1")
-    set(LAUNCH_CLIENT "${WORK_ROOT}/run_client.ps1")
+    set(CLIENT_EXT ".ps1")
 else()
     set(LAUNCH_SERVER "${WORK_ROOT}/run_server.sh")
-    set(LAUNCH_CLIENT "${WORK_ROOT}/run_client.sh")
+    set(CLIENT_EXT ".sh")
 endif()
 
 write_launcher("${LAUNCH_SERVER}" "${OPENTTD_EXECUTABLE}" "${WORK_ROOT}/srv"
@@ -238,50 +258,68 @@ if(EXPECT_TIMEOUT)
     return()
 endif()
 
-write_launcher("${LAUNCH_CLIENT}" "${OPENTTD_EXECUTABLE}" "${WORK_ROOT}/cli"
-    "${WORK_ROOT}/cli/out.log" "${WORK_ROOT}/cli/err.log" "${WORK_ROOT}/cli/pid"
-    "-x" "-c" "${WORK_ROOT}/cli/openttd.cfg" "-n" "127.0.0.1:${PORT}#0"
-    "-snull" "-mnull" "-vnull:ticks=100000000,realtime" "-Q")
-launch_process("${LAUNCH_CLIENT}" client_launch_result)
-if(NOT client_launch_result EQUAL 0)
-    kill_all()
-    read_logs(srv_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
-    file(REMOVE_RECURSE "${WORK_ROOT}")
-    message(FATAL_ERROR "Failed to start the test client\n--- server ---\n${srv_log}")
-endif()
+foreach(i RANGE 1 2)
+    set(LAUNCH_CLIENT "${WORK_ROOT}/run_client${i}${CLIENT_EXT}")
+    write_launcher("${LAUNCH_CLIENT}" "${OPENTTD_EXECUTABLE}" "${WORK_ROOT}/cli${i}"
+        "${WORK_ROOT}/cli${i}/out.log" "${WORK_ROOT}/cli${i}/err.log" "${WORK_ROOT}/cli${i}/pid"
+        "-x" "-c" "${WORK_ROOT}/cli${i}/openttd.cfg" "-n" "127.0.0.1:${PORT}#0"
+        "-snull" "-mnull" "-vnull:ticks=100000000,realtime" "-Q")
+    launch_process("${LAUNCH_CLIENT}" client_launch_result)
+    if(NOT client_launch_result EQUAL 0)
+        kill_all()
+        read_logs(srv_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
+        file(REMOVE_RECURSE "${WORK_ROOT}")
+        message(FATAL_ERROR "Failed to start test client ${i}\n--- server ---\n${srv_log}")
+    endif()
+endforeach()
 
 wait_for_any(event 30000 "NET: ready" "NET: client join timeout")
 if(event STREQUAL "NET: client join timeout")
     kill_all()
     read_logs(srv_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
-    read_logs(cli_log "${WORK_ROOT}/cli/err.log" "${WORK_ROOT}/cli/out.log")
+    read_logs(cli_log
+        "${WORK_ROOT}/cli1/err.log" "${WORK_ROOT}/cli1/out.log"
+        "${WORK_ROOT}/cli2/err.log" "${WORK_ROOT}/cli2/out.log")
     file(REMOVE_RECURSE "${WORK_ROOT}")
     message(FATAL_ERROR "Server timed out waiting for the client to become active\n--- server ---\n${srv_log}\n--- client ---\n${cli_log}")
 endif()
 if(NOT event STREQUAL "NET: ready")
     kill_all()
     read_logs(srv_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
-    read_logs(cli_log "${WORK_ROOT}/cli/err.log" "${WORK_ROOT}/cli/out.log")
+    read_logs(cli_log
+        "${WORK_ROOT}/cli1/err.log" "${WORK_ROOT}/cli1/out.log"
+        "${WORK_ROOT}/cli2/err.log" "${WORK_ROOT}/cli2/out.log")
     file(REMOVE_RECURSE "${WORK_ROOT}")
     message(FATAL_ERROR "Server did not reach ready state\n--- server ---\n${srv_log}\n--- client ---\n${cli_log}")
 endif()
 
 kill_pid_file("${WORK_ROOT}/srv/pid")
 
-set(CLIENT_SAVE "${WORK_ROOT}/cli/save/autosave/netsave0.sav")
-set(save_found FALSE)
+set(CLIENT1_SAVE "${WORK_ROOT}/cli1/save/autosave/netsave0.sav")
+set(CLIENT2_SAVE "${WORK_ROOT}/cli2/save/autosave/netsave0.sav")
+set(save1_found FALSE)
+set(save2_found FALSE)
 foreach(i RANGE 1 100)
-    if(EXISTS "${CLIENT_SAVE}")
-        set(save_found TRUE)
+    if(EXISTS "${CLIENT1_SAVE}")
+        set(save1_found TRUE)
+    endif()
+    if(EXISTS "${CLIENT2_SAVE}")
+        set(save2_found TRUE)
+    endif()
+    if(save1_found AND save2_found)
         break()
     endif()
     execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 0.1 OUTPUT_QUIET ERROR_QUIET)
 endforeach()
-kill_pid_file("${WORK_ROOT}/cli/pid")
+kill_pid_file("${WORK_ROOT}/cli1/pid")
+kill_pid_file("${WORK_ROOT}/cli2/pid")
 
 set(errors "")
-if(NOT save_found)
-    string(APPEND errors "Client did not create an emergency save\n")
+if(NOT save1_found)
+    string(APPEND errors "Client 1 did not create an emergency save\n")
+endif()
+if(NOT save2_found)
+    string(APPEND errors "Client 2 did not create an emergency save\n")
 endif()
 
 read_logs(server_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
@@ -295,37 +333,31 @@ foreach(need
     endif()
 endforeach()
 
-if(save_found)
-    execute_process(COMMAND "${OPENTTD_EXECUTABLE}"
-        -c "${WORK_ROOT}/chk/openttd.cfg"
-        -g "${CLIENT_SAVE}"
-        -snull -mnull -vnull:ticks=20 -Q
-        WORKING_DIRECTORY "${WORK_ROOT}/chk"
-    )
-    if(EXISTS "${WORK_ROOT}/chk/check.log")
-        file(READ "${WORK_ROOT}/chk/check.log" client_log)
-    else()
-        set(client_log "")
-    endif()
-else()
-    set(client_log "")
-endif()
+read_client_state("${CLIENT1_SAVE}" "${WORK_ROOT}/chk1" client1_log)
+read_client_state("${CLIENT2_SAVE}" "${WORK_ROOT}/chk2" client2_log)
 
 string(REGEX MATCHALL "TRACK_ACCESS[^\r\n]*" server_lines "${server_log}")
-string(REGEX MATCHALL "TRACK_ACCESS[^\r\n]*" client_lines "${client_log}")
 list(LENGTH server_lines server_line_count)
-list(LENGTH client_lines client_line_count)
 if(server_line_count EQUAL 0)
     string(APPEND errors "Server log has no track access state lines\n")
 endif()
-if(NOT server_line_count EQUAL client_line_count)
-    string(APPEND errors "Client state has ${client_line_count} track access lines, server has ${server_line_count}\n")
-endif()
-foreach(line IN LISTS server_lines)
-    string(FIND "${client_log}" "${line}" pos)
-    if(pos EQUAL -1)
-        string(APPEND errors "Client state missing server line: ${line}\n")
+foreach(client RANGE 1 2)
+    if(client EQUAL 1)
+        set(client_state "${client1_log}")
+    else()
+        set(client_state "${client2_log}")
     endif()
+    string(REGEX MATCHALL "TRACK_ACCESS[^\r\n]*" client_lines "${client_state}")
+    list(LENGTH client_lines client_line_count)
+    if(NOT server_line_count EQUAL client_line_count)
+        string(APPEND errors "Client ${client} state has ${client_line_count} track access lines, server has ${server_line_count}\n")
+    endif()
+    foreach(line IN LISTS server_lines)
+        string(FIND "${client_state}" "${line}" pos)
+        if(pos EQUAL -1)
+            string(APPEND errors "Client ${client} state missing server line: ${line}\n")
+        endif()
+    endforeach()
 endforeach()
 string(FIND "${server_log}" "TRACK_ACCESS_VEHICLE:" vehicle_pos)
 if(vehicle_pos EQUAL -1)
@@ -335,9 +367,11 @@ endif()
 if(errors)
     kill_all()
     read_logs(srv_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
-    read_logs(cli_log "${WORK_ROOT}/cli/err.log" "${WORK_ROOT}/cli/out.log")
+    read_logs(cli_log
+        "${WORK_ROOT}/cli1/err.log" "${WORK_ROOT}/cli1/out.log"
+        "${WORK_ROOT}/cli2/err.log" "${WORK_ROOT}/cli2/out.log")
     file(REMOVE_RECURSE "${WORK_ROOT}")
-    message(FATAL_ERROR "Network track access test failed:\n${errors}\n--- server ---\n${srv_log}\n--- client ---\n${cli_log}\n--- client state ---\n${client_log}")
+    message(FATAL_ERROR "Network track access test failed:\n${errors}\n--- server ---\n${srv_log}\n--- clients ---\n${cli_log}\n--- client 1 state ---\n${client1_log}\n--- client 2 state ---\n${client2_log}")
 endif()
 
 file(REMOVE_RECURSE "${WORK_ROOT}")
