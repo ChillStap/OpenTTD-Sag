@@ -43,6 +43,7 @@
 #include "timer/timer_window.h"
 #include "road_gui.h"
 #include "train.h"
+#include "pbs.h"
 #include "pathfinder/follow_track.hpp"
 #include "road_map.h"
 #include "station_map.h"
@@ -1451,6 +1452,20 @@ static VehicleID FindTrainOnTrack(CompanyID renter, Owner owner)
 }
 
 /**
+ * Get the renter train that holds a reservation on a tile.
+ * @param tile The reserved tile.
+ * @param track The reserved track.
+ * @param renter The company using the track.
+ * @return Front vehicle of the renter train that holds the reservation, or an invalid ID.
+ */
+static VehicleID GetRenterReservationHolder(TileIndex tile, Track track, CompanyID renter)
+{
+	Train *holder = GetTrainForReservation(tile, track);
+	if (holder == nullptr || holder->owner != renter) return VehicleID::Invalid();
+	return holder->index;
+}
+
+/**
  * Find a renter train with a rail reservation on tiles owned by another company.
  * @param renter The company using the track.
  * @param owner The company owning the track.
@@ -1465,15 +1480,35 @@ static VehicleID FindTrainWithReservationOnTrack(CompanyID renter, Owner owner)
 		Trackdir td = moving_front->GetVehicleTrackdir();
 		if (!IsValidTrackdir(td)) continue;
 
-		if (IsRailTileOwnedBy(tile, owner) && HasReservedTracks(tile, TrackdirToTrack(td))) return t->index;
+		/* Only follow a reservation that starts on this train. Otherwise the
+		 * reservation on the next tile can belong to another train. */
+		if (!HasReservedTracks(tile, TrackdirToTrack(td))) continue;
+
+		if (IsRailTileOwnedBy(tile, owner)) {
+			const VehicleID holder = GetRenterReservationHolder(tile, TrackdirToTrack(td), renter);
+			if (holder != VehicleID::Invalid()) return holder;
+		}
+		if (IsRailDepotTile(tile)) continue;
 
 		CFollowTrackRail ft(t->owner, GetAllCompatibleRailTypes(t->railtypes), true);
+		TileIndex start_tile = INVALID_TILE;
+		Trackdir start_td = Trackdir::Invalid;
 		while (ft.Follow(tile, td)) {
 			tile = ft.new_tile;
 			TrackdirBits reserved = ft.new_td_bits & TrackBitsToTrackdirBits(GetReservedTrackbits(tile));
 			if (reserved.None()) break;
 			td = FindFirstTrackdir(reserved);
-			if (IsRailTileOwnedBy(tile, owner)) return t->index;
+			if (start_tile == INVALID_TILE) {
+				start_tile = tile;
+				start_td = td;
+			} else if (tile == start_tile && td == start_td) {
+				break;
+			}
+			if (IsRailTileOwnedBy(tile, owner)) {
+				const VehicleID holder = GetRenterReservationHolder(tile, TrackdirToTrack(td), renter);
+				if (holder != VehicleID::Invalid()) return holder;
+				break;
+			}
 			if (IsRailDepotTile(tile)) break;
 		}
 	}
