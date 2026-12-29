@@ -1488,7 +1488,6 @@ static VehicleID FindTrainWithReservationOnTrack(CompanyID renter, Owner owner)
 			const VehicleID holder = GetRenterReservationHolder(tile, TrackdirToTrack(td), renter);
 			if (holder != VehicleID::Invalid()) return holder;
 		}
-		if (IsRailDepotTile(tile)) continue;
 
 		CFollowTrackRail ft(t->owner, GetAllCompatibleRailTypes(t->railtypes), true);
 		TileIndex start_tile = INVALID_TILE;

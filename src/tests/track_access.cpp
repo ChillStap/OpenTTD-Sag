@@ -25,59 +25,122 @@
 #include "../table/strings.h"
 #include "../train.h"
 #include "../vehicle_base.h"
+#include "../vehicle_func.h"
 
 #include "../safeguards.h"
 
-TEST_CASE("TrackAccess - revoke message names reservation holder")
+extern RailTypeInfo _railtypes[RAILTYPE_END];
+
+namespace {
+
+constexpr CompanyID TRACK_ACCESS_TEST_OWNER{0};
+constexpr CompanyID TRACK_ACCESS_TEST_RENTER{1};
+
+/** Restore global state changed by the track access tests. */
+class TrackAccessTestCleanup
+{
+public:
+	CompanyID old_current_company = _current_company;
+	CompanyID old_local_company = _local_company;
+	RailTypes old_compatible_railtypes = _railtypes[RAILTYPE_RAIL].compatible_railtypes;
+	Company *owner = nullptr;
+	Company *renter = nullptr;
+
+	~TrackAccessTestCleanup()
+	{
+		_vehicle_pool.CleanPool();
+		ResetVehicleHash();
+		delete this->renter;
+		delete this->owner;
+		_railtypes[RAILTYPE_RAIL].compatible_railtypes = this->old_compatible_railtypes;
+		_current_company = this->old_current_company;
+		_local_company = this->old_local_company;
+	}
+};
+
+/** Set up the map, companies and track access for a revoke test. */
+void InitTrackAccessRevokeTest(TrackAccessTestCleanup &cleanup)
 {
 	Map::Allocate(64, 64);
-	ResetRailTypes();
+	_railtypes[RAILTYPE_RAIL].compatible_railtypes.Set(RAILTYPE_RAIL);
+	cleanup.owner = Company::CreateAtIndex(TRACK_ACCESS_TEST_OWNER, StringID{}, false);
+	cleanup.renter = Company::CreateAtIndex(TRACK_ACCESS_TEST_RENTER, StringID{}, false);
+	REQUIRE(cleanup.owner != nullptr);
+	REQUIRE(cleanup.renter != nullptr);
+	cleanup.owner->track_access.Set(TRACK_ACCESS_TEST_RENTER);
+	cleanup.renter->track_access_by.Set(TRACK_ACCESS_TEST_OWNER);
+	_current_company = TRACK_ACCESS_TEST_OWNER;
+	_local_company = TRACK_ACCESS_TEST_OWNER;
+}
 
-	constexpr CompanyID owner_id{0};
-	constexpr CompanyID renter_id{1};
-	Company *owner = Company::CreateAtIndex(owner_id, StringID{}, false);
-	Company *renter = Company::CreateAtIndex(renter_id, StringID{}, false);
-	REQUIRE(owner != nullptr);
-	REQUIRE(renter != nullptr);
-	owner->track_access.Set(renter_id);
-	renter->track_access_by.Set(owner_id);
-	_current_company = owner_id;
-	_local_company = owner_id;
+/** Create a renter front train for a track access test. */
+Train *CreateTestTrain(TileIndex tile, TrackBits track, Direction direction)
+{
+	Train *t = Train::Create();
+	t->owner = TRACK_ACCESS_TEST_RENTER;
+	t->subtype = 1 << GVSF_FRONT;
+	t->tile = tile;
+	t->track = track;
+	t->direction = direction;
+	t->railtypes.Set(RAILTYPE_RAIL);
+	t->UpdatePosition();
+	return t;
+}
+
+} // namespace
+
+TEST_CASE("TrackAccess - revoke message names reservation holder")
+{
+	TrackAccessTestCleanup cleanup;
+	InitTrackAccessRevokeTest(cleanup);
 
 	const TileIndex owner_tile = TileXY(1, 1);
 	const TileIndex holder_tile = TileXY(2, 1);
 	const TileIndex rear_tile = TileXY(3, 1);
 	const TrackBits rail_x{Track::X};
-	MakeRailNormal(rear_tile, renter_id, rail_x, RAILTYPE_RAIL);
-	MakeRailNormal(holder_tile, renter_id, rail_x, RAILTYPE_RAIL);
-	MakeRailNormal(owner_tile, owner_id, rail_x, RAILTYPE_RAIL);
+	MakeRailNormal(rear_tile, TRACK_ACCESS_TEST_RENTER, rail_x, RAILTYPE_RAIL);
+	MakeRailNormal(holder_tile, TRACK_ACCESS_TEST_RENTER, rail_x, RAILTYPE_RAIL);
+	MakeRailNormal(owner_tile, TRACK_ACCESS_TEST_OWNER, rail_x, RAILTYPE_RAIL);
 
 	/* Only the holder train and the owner tile are reserved. The rear train
 	 * waits on the unreserved tile directly behind the holder train. */
 	SetTrackReservation(holder_tile, rail_x);
 	SetTrackReservation(owner_tile, rail_x);
 
-	auto make_train = [&](TileIndex tile) {
-		Train *t = Train::Create();
-		t->owner = renter_id;
-		t->subtype = 1 << GVSF_FRONT;
-		t->tile = tile;
-		t->track = rail_x;
-		t->direction = Direction::NE;
-		t->railtypes.Set(RAILTYPE_RAIL);
-		t->UpdatePosition();
-		return t;
-	};
-
 	REQUIRE(Vehicle::CanAllocateItem(2));
-	Train *rear = make_train(rear_tile);
-	Train *holder = make_train(holder_tile);
+	Train *rear = CreateTestTrain(rear_tile, rail_x, Direction::NE);
+	Train *holder = CreateTestTrain(holder_tile, rail_x, Direction::NE);
 	REQUIRE(rear->index < holder->index);
 	REQUIRE(GetTrainForReservation(owner_tile, Track::X) == holder);
 
-	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, renter_id, false);
+	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, false);
 	CHECK(result.Failed());
-	CHECK(owner->track_access.Test(renter_id));
+	CHECK(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
+	CHECK(result.GetEncodedMessage() == GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_RESERVATION, holder->index));
+}
+
+TEST_CASE("TrackAccess - revoke message names train leaving depot with reservation")
+{
+	TrackAccessTestCleanup cleanup;
+	InitTrackAccessRevokeTest(cleanup);
+
+	const TileIndex owner_tile = TileXY(1, 1);
+	const TileIndex depot_tile = TileXY(2, 1);
+	const TrackBits rail_x{Track::X};
+	MakeRailNormal(owner_tile, TRACK_ACCESS_TEST_OWNER, rail_x, RAILTYPE_RAIL);
+	MakeRailDepot(depot_tile, TRACK_ACCESS_TEST_RENTER, DepotID{0}, DiagDirection::NE, RAILTYPE_RAIL);
+	SetTrackReservation(owner_tile, rail_x);
+	SetDepotReservation(depot_tile, true);
+
+	REQUIRE(Vehicle::CanAllocateItem(1));
+	Train *holder = CreateTestTrain(depot_tile, rail_x, Direction::NE);
+
+	REQUIRE(IsRailDepotTile(depot_tile));
+	REQUIRE(GetTrainForReservation(owner_tile, Track::X) == holder);
+
+	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, false);
+	CHECK(result.Failed());
+	CHECK(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
 	CHECK(result.GetEncodedMessage() == GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_RESERVATION, holder->index));
 }
 
