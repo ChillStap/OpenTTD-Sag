@@ -7,5 +7,7 @@ TA: t2 revoke=false grant=true
 TA: t3 in_depot=true revoke=true grant=false
 TA: buy pre=true B->C=true C->B=true B->A=true
 TA: buy post ok=true gone=true A->C=true A->A=false C->A=false C->B=false B->C=false B->A=false
+TA: bankrupt pre=true A->D=false C->D=true D->C=true C->A=true
+TA: bankrupt post ok=true gone=true A->D=true A->A=false D->A=false D->C=false C->D=false C->A=false
 TA: done
 ERROR: The script died unexpectedly.

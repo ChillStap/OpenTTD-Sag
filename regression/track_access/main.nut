@@ -2,6 +2,7 @@ class TrackAccess extends GSController {
 	A = -1;
 	B = -1;
 	C = -1;
+	D = -1;
 	veh = -1;
 	x0 = 4;
 	y0 = -1;
@@ -44,13 +45,14 @@ class TrackAccess extends GSController {
 
 	function Start() {
 		local list = this.Companies();
-		if (list.len() < 3) {
-			this.Log("need 3 companies");
+		if (list.len() < 4) {
+			this.Log("need 4 companies");
 			return;
 		}
 		this.A = list[0];
 		this.B = list[1];
 		this.C = list[2];
+		this.D = list[3];
 
 		GSCompany.ChangeBankBalance(this.A, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
 		GSCompany.ChangeBankBalance(this.B, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
@@ -59,6 +61,7 @@ class TrackAccess extends GSController {
 		if (this.BuildLine()) {
 			this.TrainTest();
 			this.BuyoutTest();
+			this.BankruptTest();
 		}
 		this.Log("done");
 	}
@@ -175,6 +178,41 @@ class TrackAccess extends GSController {
 		local in_depot = this.WaitFor(function() { return GSVehicle.IsStoppedInDepot(this.veh); }, 6000);
 		local revoke3 = this.SetAccess(this.B, this.C, false);
 		this.Log("t3 in_depot=" + in_depot + " revoke=" + revoke3 + " grant=" + GSCompany.HasTrackAccess(this.B, this.C));
+	}
+
+	function BankruptTest() {
+		local g1 = this.SetAccess(this.C, this.D, true);
+		local g2 = this.SetAccess(this.D, this.C, true);
+		local g3 = this.SetAccess(this.C, this.A, true);
+		this.Log("bankrupt pre=" + (g1 && g2 && g3) +
+			" A->D=" + GSCompany.HasTrackAccess(this.A, this.D) +
+			" C->D=" + GSCompany.HasTrackAccess(this.C, this.D) +
+			" D->C=" + GSCompany.HasTrackAccess(this.D, this.C) +
+			" C->A=" + GSCompany.HasTrackAccess(this.C, this.A));
+
+		GSCompany.ChangeBankBalance(this.C, -GSCompany.GetBankBalance(this.C) - 10000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
+
+		/* Poll until bankruptcy offers C to A, then use the non-hostile buyout path. */
+		local bought = false;
+		local waited = 0;
+		while (waited < 24000 && !bought) {
+			{
+				local mode = GSCompanyMode(this.A);
+				bought = GSCompany.BuyCompany(this.C, false);
+			}
+			if (!bought) {
+				GSController.Sleep(10);
+				waited += 10;
+			}
+		}
+		local c_gone = (GSCompany.ResolveCompanyID(this.C) == GSCompany.COMPANY_INVALID);
+		this.Log("bankrupt post ok=" + bought + " gone=" + c_gone +
+			" A->D=" + GSCompany.HasTrackAccess(this.A, this.D) +
+			" A->A=" + GSCompany.HasTrackAccess(this.A, this.A) +
+			" D->A=" + GSCompany.HasTrackAccess(this.D, this.A) +
+			" D->C=" + GSCompany.HasTrackAccess(this.D, this.C) +
+			" C->D=" + GSCompany.HasTrackAccess(this.C, this.D) +
+			" C->A=" + GSCompany.HasTrackAccess(this.C, this.A));
 	}
 
 	function BuyoutTest() {
