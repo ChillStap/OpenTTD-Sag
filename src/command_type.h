@@ -14,6 +14,7 @@
 #include "economy_type.h"
 #include "strings_type.h"
 #include "tile_type.h"
+#include "vehicle_type.h"
 
 struct GRFFile;
 
@@ -29,6 +30,7 @@ class CommandCost {
 	Owner owner = CompanyID::Invalid(); ///< Originator owner of error.
 	StringID extra_message = INVALID_STRING_ID; ///< Additional warning message for when success is unset
 	EncodedString encoded_message{}; ///< Encoded error message, used if the error message includes parameters.
+	VehicleID error_vehicle = VehicleID::Invalid(); ///< Vehicle that the error message links to.
 
 public:
 	/**
@@ -93,6 +95,24 @@ public:
 	inline CompanyID GetErrorOwner() const
 	{
 		return this->owner;
+	}
+
+	/**
+	 * Set the vehicle that the error message links to.
+	 * @param vehicle The vehicle.
+	 */
+	inline void SetErrorVehicle(VehicleID vehicle)
+	{
+		this->error_vehicle = vehicle;
+	}
+
+	/**
+	 * Get the vehicle that the error message links to.
+	 * @return The vehicle, or #VehicleID::Invalid() if there is none.
+	 */
+	inline VehicleID GetErrorVehicle() const
+	{
+		return this->error_vehicle;
 	}
 
 	/**

@@ -14,6 +14,7 @@
 #include "company_type.h"
 #include "command_type.h"
 #include "core/geometry_type.hpp"
+#include "vehicle_type.h"
 
 struct GRFFile;
 
@@ -34,9 +35,10 @@ protected:
 	EncodedString extra_msg; ///< Extra error message shown in third line. Can be #INVALID_STRING_ID.
 	Point position;                 ///< Position of the error message window.
 	CompanyID company; ///< Company belonging to the face being shown. #CompanyID::Invalid() if no face present.
+	VehicleID link_vehicle; ///< Vehicle opened when the detailed message is clicked. #VehicleID::Invalid() if there is none.
 
 public:
-	ErrorMessageData(EncodedString &&summary_msg, EncodedString &&detailed_msg, bool is_critical = false, int x = 0, int y = 0, EncodedString &&extra_msg = {}, CompanyID company = CompanyID::Invalid());
+	ErrorMessageData(EncodedString &&summary_msg, EncodedString &&detailed_msg, bool is_critical = false, int x = 0, int y = 0, EncodedString &&extra_msg = {}, CompanyID company = CompanyID::Invalid(), VehicleID link_vehicle = VehicleID::Invalid());
 
 	/**
 	 * Check whether error window shall display a company manager face.
@@ -52,7 +54,7 @@ void ScheduleErrorMessage(ErrorList &datas);
 void ScheduleErrorMessage(const ErrorMessageData &data);
 
 void ShowErrorMessage(EncodedString &&summary_msg, int x, int y, CommandCost &cc);
-void ShowErrorMessage(EncodedString &&summary_msg, EncodedString &&detailed_msg, WarningLevel wl, int x = 0, int y = 0, EncodedString &&extra_msg = {}, CompanyID company = CompanyID::Invalid());
+void ShowErrorMessage(EncodedString &&summary_msg, EncodedString &&detailed_msg, WarningLevel wl, int x = 0, int y = 0, EncodedString &&extra_msg = {}, CompanyID company = CompanyID::Invalid(), VehicleID link_vehicle = VehicleID::Invalid());
 bool HideActiveErrorMessage();
 
 void ClearErrorMessages();

@@ -1563,6 +1563,7 @@ static CommandCost TrackAccessRevokeBlockedError(const TrackAccessRevokeBlocker 
 {
 	CommandCost error(STR_ERROR_TRACK_ACCESS_IN_USE);
 	if (!IsLocalCompany()) return error;
+	error.SetErrorVehicle(blocker.vehicle);
 
 	switch (blocker.reason) {
 		case TrackAccessRevokeReason::TrainOnTrack:

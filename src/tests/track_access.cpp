@@ -116,6 +116,7 @@ TEST_CASE("TrackAccess - revoke message names reservation holder")
 	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, false);
 	CHECK(result.Failed());
 	CHECK(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
+	CHECK(result.GetErrorVehicle() == holder->index);
 	CHECK(result.GetEncodedMessage() == GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_RESERVATION, holder->index));
 }
 
@@ -141,6 +142,7 @@ TEST_CASE("TrackAccess - revoke message names train leaving depot with reservati
 	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, false);
 	CHECK(result.Failed());
 	CHECK(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
+	CHECK(result.GetErrorVehicle() == holder->index);
 	CHECK(result.GetEncodedMessage() == GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_RESERVATION, holder->index));
 }
 
