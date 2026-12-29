@@ -33,3 +33,18 @@ add_custom_target(regression_track_access_network
     COMMENT "Running network regression test track_access"
 )
 add_dependencies(regression regression_track_access_network)
+
+set(TRACK_ACCESS_NETWORK_TIMEOUT_COMMAND
+    ${CMAKE_COMMAND}
+    -DOPENTTD_EXECUTABLE=$<TARGET_FILE:openttd>
+    -DFIXTURE_FILE=${CMAKE_BINARY_DIR}/game/track_access/test.sav
+    -DWORK_ROOT=${CMAKE_BINARY_DIR}/regression_track_access_network_timeout
+    -DEXPECT_TIMEOUT=ON
+    -P "${CMAKE_SOURCE_DIR}/cmake/scripts/NetworkRegression.cmake"
+)
+
+add_test(NAME regression_track_access_network_timeout
+    COMMAND ${TRACK_ACCESS_NETWORK_TIMEOUT_COMMAND}
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+)
+set_tests_properties(regression_track_access_network_timeout PROPERTIES RUN_SERIAL TRUE)

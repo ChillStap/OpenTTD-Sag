@@ -38,26 +38,25 @@ class TrackAccess extends GSController {
 		return result;
 	}
 
+	function FundCompanies() {
+		GSCompany.ChangeBankBalance(this.A, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
+		GSCompany.ChangeBankBalance(this.B, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
+		GSCompany.ChangeBankBalance(this.C, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
+	}
+
 	function AtStation() {
 		local tile = GSVehicle.GetLocation(this.veh);
 		return GSVehicle.GetState(this.veh) == GSVehicle.VS_AT_STATION && tile >= this.st_tile && tile < this.st_tile + 3;
 	}
 
 	function Start() {
-		local list = this.Companies();
-		/* The dedicated server test uses three companies and a client spectator. */
 		if (GSGame.IsMultiplayer()) {
-			if (list.len() < 3) {
-				this.Log("need 3 companies");
-				return;
-			}
-			this.A = list[0];
-			this.B = list[1];
-			this.C = list[2];
 			this.NetworkServerTest();
 			return;
 		}
-		if (list.len() < 4) {
+
+		local list = this.Companies();
+		if (list.len() != 4) {
 			this.Log("need 4 companies");
 			return;
 		}
@@ -66,9 +65,7 @@ class TrackAccess extends GSController {
 		this.C = list[2];
 		this.D = list[3];
 
-		GSCompany.ChangeBankBalance(this.A, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
-		GSCompany.ChangeBankBalance(this.B, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
-		GSCompany.ChangeBankBalance(this.C, 500000000, GSCompany.EXPENSES_OTHER, GSMap.TILE_INVALID);
+		this.FundCompanies();
 
 		if (this.BuildLine()) {
 			this.TrainTest();
@@ -203,29 +200,60 @@ class TrackAccess extends GSController {
 	}
 
 	function LogNetState() {
+		local companies = this.Companies();
+		foreach (owner in companies) {
+			foreach (renter in companies) {
+				print("TRACK_ACCESS: grant " + owner + " -> " + renter + " = " + (GSCompany.HasTrackAccess(owner, renter) ? 1 : 0));
+			}
+		}
+		local owner = -1;
 		local depot = false;
 		local loc = -1;
 		local orders = -1;
 		if (GSVehicle.IsValidVehicle(this.veh)) {
+			owner = GSVehicle.GetOwner(this.veh);
 			loc = GSVehicle.GetLocation(this.veh);
 			depot = GSVehicle.IsStoppedInDepot(this.veh);
-			{
-				local mode = GSCompanyMode(this.C);
-				orders = GSOrder.GetOrderCount(this.veh);
+			if (owner >= 0) {
+				{
+					local mode = GSCompanyMode(owner);
+					orders = GSOrder.GetOrderCount(this.veh);
+				}
 			}
 		}
-		print("TRACK_ACCESS: grant " + this.B + " -> " + this.A + " = " + (GSCompany.HasTrackAccess(this.B, this.A) ? 1 : 0));
-		print("TRACK_ACCESS: grant " + this.B + " -> " + this.C + " = " + (GSCompany.HasTrackAccess(this.B, this.C) ? 1 : 0));
-		print("TRACK_ACCESS_VEHICLE: owner=" + this.C + " depot=" + (depot ? 1 : 0) + " loc=" + loc + " orders=" + orders);
+		print("TRACK_ACCESS_VEHICLE: owner=" + owner + " depot=" + (depot ? 1 : 0) + " loc=" + loc + " orders=" + orders);
 	}
 
 	function NetworkServerTest() {
-		/* Give the client time to join before the scenario starts. */
-		GSController.Sleep(90);
+		/* The network fixture starts paused with a company about to go bankrupt. */
+		if (GSGame.IsPaused()) GSGame.Unpause();
+
+		/* Wait for a real client to join before the scenario starts. */
+		if (!this.WaitFor(function() {
+			local list = GSClientList();
+			for (local id = list.Begin(); !list.IsEnd(); id = list.Next()) {
+				if (id >= GSClient.CLIENT_FIRST && GSClient.IsActive(id)) return true;
+			}
+			return false;
+		}, 600)) {
+			this.Log("NET: client join timeout");
+			return;
+		}
+
+		local list = this.Companies();
+		if (list.len() != 4) {
+			this.Log("NET: need 4 companies");
+			return;
+		}
+		this.A = list[0];
+		this.B = list[1];
+		this.C = list[2];
+		this.D = list[3];
 
 		local grant_a = this.SetAccess(this.B, this.A, true);
 		local revoke_a = this.SetAccess(this.B, this.A, false);
 		local grant_c = this.SetAccess(this.B, this.C, true);
+		this.FundCompanies();
 		this.Log("NET: server setup grant_a=" + grant_a + " revoke_a=" + revoke_a + " grant_c=" + grant_c);
 		if (!this.BuildLine()) {
 			this.Log("NET: server build=false");
@@ -236,6 +264,8 @@ class TrackAccess extends GSController {
 		local built = train.wagon && train.orders && train.started;
 		local moved = built && this.WaitFor(function() { return GSVehicle.GetLocation(this.veh) != GSMap.GetTileIndex(this.x0, this.y0); }, 300);
 		this.Log("NET: server train built=" + built + " moved=" + moved + " loc=" + GSVehicle.GetLocation(this.veh));
+
+		this.BankruptTest();
 
 		GSGame.Pause();
 		this.LogNetState();

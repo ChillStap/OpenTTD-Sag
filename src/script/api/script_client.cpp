@@ -11,6 +11,7 @@
 #include "script_client.hpp"
 #include "../../network/network.h"
 #include "../../network/network_base.h"
+#include "../../network/network_server.h"
 
 #include "../../safeguards.h"
 
@@ -51,4 +52,11 @@ static NetworkClientInfo *FindClientInfo(ScriptClient::ClientID client)
 	NetworkClientInfo *ci = FindClientInfo(client);
 	if (ci == nullptr) return ScriptDate::DATE_INVALID;
 	return (ScriptDate::Date)ci->join_date.base();
+}
+
+/* static */ bool ScriptClient::IsActive(ScriptClient::ClientID client)
+{
+	if (!_networking || client == ScriptClient::CLIENT_INVALID) return false;
+	ServerNetworkGameSocketHandler *cs = ServerNetworkGameSocketHandler::GetByClientID((::ClientID)client);
+	return cs != nullptr && cs->status == ServerNetworkGameSocketHandler::ClientStatus::Active;
 }
