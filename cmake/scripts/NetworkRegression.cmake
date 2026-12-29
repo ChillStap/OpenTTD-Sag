@@ -288,7 +288,7 @@ read_logs(server_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
 foreach(need
     "NET: server setup grant_a=true revoke_a=true grant_c=true"
     "NET: server train built=true moved=true"
-    "TA: bankrupt post ok=true gone=true")
+    "TA: bankrupt post ok=true gone=true A->D=true A->A=false D->A=false D->C=false C->D=false C->A=false")
     string(FIND "${server_log}" "${need}" pos)
     if(pos EQUAL -1)
         string(APPEND errors "Server log missing: ${need}\n")
