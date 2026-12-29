@@ -1480,8 +1480,8 @@ static bool IsOrderToOwnerRailWaypoint(const Order *order, Owner owner)
 
 /**
  * Check if a company has a train that may still enter another company's rail track
- * after a revoke: a train that passed the owner's checkpoint (until it enters its own
- * depot), or a train with a current or upcoming order to a rail waypoint of the owner.
+ * after a revoke: a train that passed the owner's checkpoint (until it leaves the
+ * owner's track), or a train with a current or upcoming order to a rail waypoint of the owner.
  * The current order is the order at cur_real_order_index, so orders the train already
  * passed are ignored.
  * @param renter The company using the track.

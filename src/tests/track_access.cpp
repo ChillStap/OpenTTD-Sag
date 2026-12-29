@@ -29,8 +29,8 @@ TEST_CASE("TrackAccess - revoke check")
 		CHECK(TrackAccessRevokeBlocked(true, false, false, CompanyMayStillEnterOwnerTrack(trains)));
 	}
 
-	SECTION("revoke is blocked after a renter train passed the owner checkpoint, even with no waypoint order left") {
-		/* Back at the renter station with no orders to the owner, but the checkpoint is still set. */
+	SECTION("revoke is blocked while the owner checkpoint flag is still set, even with no waypoint order left") {
+		/* The flag stays set until the train leaves the owner's track or enters its own depot. */
 		const std::array<TrackAccessTrainState, 1> trains = { TrackAccessTrainState{true, false} };
 		CHECK(TrackAccessTrainMayStillEnterOwnerTrack(trains[0]));
 		CHECK(CompanyMayStillEnterOwnerTrack(trains));

@@ -94,6 +94,13 @@ class TrackAccess extends GSController {
 				local t = GSMap.GetTileIndex(x, y);
 				if (!this.IsClear(t) || GSTile.GetSlope(t) != GSTile.SLOPE_FLAT) { ok = false; break; }
 			}
+			if (ok) {
+				/* The level crossing at dx = 8 needs clear, flat tiles on both sides of the rail row. */
+				foreach (dy in [-1, 1]) {
+					local t = GSMap.GetTileIndex(this.x0 + 8, y + dy);
+					if (!this.IsClear(t) || GSTile.GetSlope(t) != GSTile.SLOPE_FLAT) { ok = false; break; }
+				}
+			}
 			if (ok) { this.y0 = y; break; }
 		}
 		if (this.y0 == -1) {
@@ -105,6 +112,8 @@ class TrackAccess extends GSController {
 		local front = GSMap.GetTileIndex(this.x0 + 1, this.y0);
 		this.st_tile = GSMap.GetTileIndex(this.x0 + 3, this.y0);
 		this.wp_tile = GSMap.GetTileIndex(this.x0 + 11, this.y0);
+		local cross_tile = GSMap.GetTileIndex(this.x0 + 8, this.y0);
+		local crossing_ok = false;
 		local ok = true;
 
 		{
@@ -123,8 +132,16 @@ class TrackAccess extends GSController {
 				ok = ok && GSRail.BuildRailTrack(GSMap.GetTileIndex(this.x0 + dx, this.y0), GSRail.RAILTRACK_NE_SW);
 			}
 			ok = ok && GSRail.BuildRailWaypoint(this.wp_tile);
+
+			/* Build a B-owned road crossing at dx = 8. The train leaves B's rail across it going west. */
+			GSRoad.SetCurrentRoadType(GSRoad.ROADTYPE_ROAD);
+			crossing_ok = GSRoad.BuildRoad(GSMap.GetTileIndex(this.x0 + 8, this.y0 - 1), GSMap.GetTileIndex(this.x0 + 8, this.y0 + 1)) &&
+				GSTile.GetOwner(cross_tile) == this.B &&
+				GSTile.HasTransportType(cross_tile, GSTile.TRANSPORT_ROAD) &&
+				GSTile.HasTransportType(cross_tile, GSTile.TRANSPORT_RAIL);
+			ok = ok && crossing_ok;
 		}
-		this.Log("build=" + ok);
+		this.Log("build=" + ok + " crossing=" + crossing_ok);
 		return ok;
 	}
 
@@ -177,6 +194,11 @@ class TrackAccess extends GSController {
 			GSOrder.SetOrderFlags(this.veh, 0, GSOrder.OF_NONE);
 		}
 		local passed = this.WaitFor(function() { return GSVehicle.GetLocation(this.veh) >= this.wp_tile; }, 6000);
+
+		/* T2a: at B's waypoint the checkpoint is set and the train is still on B's track: revoke must be blocked. */
+		local revoke_on_track = this.SetAccess(this.B, this.C, false);
+		this.Log("t2a passed=" + passed + " revoke=" + revoke_on_track + " grant=" + GSCompany.HasTrackAccess(this.B, this.C));
+
 		local back = this.WaitFor(function() { return this.AtStation(); }, 10000);
 		local removed = false;
 		{
@@ -184,7 +206,7 @@ class TrackAccess extends GSController {
 			removed = GSOrder.RemoveOrder(this.veh, 1);
 		}
 		this.Log("t2 passed=" + passed + " back=" + back + " remove=" + removed + " orders=" + GSOrder.GetOrderCount(this.veh));
-		/* T2: checkpoint passed, train back at C's station, no order to B's waypoint. */
+		/* T2: train left B's track across the B-owned level crossing and is back at C's station; no order to B's waypoint. */
 		local revoke2 = this.SetAccess(this.B, this.C, false);
 		this.Log("t2 revoke=" + revoke2 + " grant=" + GSCompany.HasTrackAccess(this.B, this.C));
 
@@ -226,7 +248,8 @@ class TrackAccess extends GSController {
 
 	function NetworkServerTest() {
 		/* The network fixture starts paused with a bankruptcy buyout pending. */
-		if (GSGame.IsPaused()) GSGame.Unpause();
+		local prepared_fixture = GSGame.IsPaused();
+		if (prepared_fixture) GSGame.Unpause();
 
 		/* Wait for two real clients to join before the scenario starts. */
 		if (!this.WaitFor(function() {
@@ -236,7 +259,7 @@ class TrackAccess extends GSController {
 				if (id >= GSClient.CLIENT_FIRST && GSClient.IsActive(id)) active++;
 			}
 			return active >= 2;
-		}, 600)) {
+		}, prepared_fixture ? 3000 : 600)) {
 			this.Log("NET: client join timeout");
 			return;
 		}

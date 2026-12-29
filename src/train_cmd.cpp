@@ -3155,7 +3155,7 @@ bool TrainCanUseLeasedRailTile(const Train *t, Owner tile_owner, TileIndex from_
 	if (from_tile != INVALID_TILE && IsRailTileOwnedBy(from_tile, tile_owner)) return true;
 
 	/* The train may use the track after it passed the owner's whole checkpoint
-	 * chain, until it enters its own depot. */
+	 * chain, until it leaves the owner's track or enters its own depot. */
 	if (front->track_access_checkpoints.Test(tile_owner)) return true;
 
 	/* Let the train in when it is on its way to an owner checkpoint waypoint,
@@ -3609,6 +3609,20 @@ bool TrainController(Train *v, Vehicle *nomove, bool reverse)
 					if (v->GetMovingNext() == nullptr) ClearPathReservation(v, v->tile, v->GetVehicleTrackdir());
 
 					v->tile = gp.new_tile;
+
+					/* Leaving another company's rail clears its checkpoint once no part of the train remains on that company's rail. */
+					const Owner left_owner = GetTileOwner(gp.old_tile);
+					if (IsRailTileOwnedBy(gp.old_tile, left_owner) && left_owner != first->owner &&
+							Company::IsValidID(left_owner) && first->track_access_checkpoints.Test(left_owner)) {
+						bool still_on_owner_track = false;
+						for (const Vehicle *u = first; u != nullptr; u = u->Next()) {
+							if (IsRailTileOwnedBy(u->tile, left_owner)) {
+								still_on_owner_track = true;
+								break;
+							}
+						}
+						if (!still_on_owner_track) first->track_access_checkpoints.Reset(left_owner);
+					}
 
 					/* Entering own depot starts a new trip; it needs a checkpoint again. */
 					if (IsRailDepotTile(gp.new_tile) && GetTileOwner(gp.new_tile) == first->owner) first->track_access_checkpoints.Reset();
