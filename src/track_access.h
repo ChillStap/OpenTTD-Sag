@@ -5,15 +5,13 @@
  * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenTTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
  */
 
-/** @file track_access.h Pure logic for track access revoke checks and buyout grant transfer. */
+/** @file track_access.h Pure logic for track access buyout grant transfer. */
 
 #ifndef TRACK_ACCESS_H
 #define TRACK_ACCESS_H
 
 #include "company_type.h"
-#include <algorithm>
 #include <array>
-#include <span>
 
 /** Track access grant masks, indexed by owner (granted_to) and by renter (granted_by). */
 struct TrackAccessGrants {
@@ -50,45 +48,6 @@ inline void TransferTrackAccessGrants(CompanyID old_owner, CompanyID new_owner, 
 	grants.granted_to[old_owner.base()] = CompanyMask{};
 	grants.granted_by[old_owner.base()] = CompanyMask{};
 	grants.granted_to[new_owner.base()].Reset(new_owner);
-}
-
-/** The parts of a renter train that decide if it may still enter the owner's track. */
-struct TrackAccessTrainState {
-	bool passed_checkpoint = false; ///< The train passed the owner's checkpoint.
-	bool has_order_to_owner_rail_waypoint = false; ///< The current or an upcoming order goes to a rail waypoint of the owner.
-};
-
-/**
- * Check if a renter train may still enter the owner's track after a revoke.
- * @param state The relevant state of the train.
- * @return \c true if the train passed the checkpoint or still has a current or upcoming order to the owner's rail waypoint.
- */
-inline bool TrackAccessTrainMayStillEnterOwnerTrack(const TrackAccessTrainState &state)
-{
-	return state.passed_checkpoint || state.has_order_to_owner_rail_waypoint;
-}
-
-/**
- * Check if any renter train may still enter the owner's track after a revoke.
- * @param trains The relevant state of all front trains of the renter.
- * @return \c true if at least one train may still enter the owner's track.
- */
-inline bool CompanyMayStillEnterOwnerTrack(std::span<const TrackAccessTrainState> trains)
-{
-	return std::ranges::any_of(trains, TrackAccessTrainMayStillEnterOwnerTrack);
-}
-
-/**
- * Check if revoking a track access grant must be refused.
- * @param has_access The renter currently has access.
- * @param train_on_track A renter train is on an owner rail tile.
- * @param has_reservation A renter reservation reaches an owner rail tile.
- * @param may_still_enter A renter train passed the owner's checkpoint or has a current or upcoming order to the owner's rail waypoint.
- * @return \c true if the revoke must be refused.
- */
-inline bool TrackAccessRevokeBlocked(bool has_access, bool train_on_track, bool has_reservation, bool may_still_enter)
-{
-	return has_access && (train_on_track || has_reservation || may_still_enter);
 }
 
 #endif /* TRACK_ACCESS_H */

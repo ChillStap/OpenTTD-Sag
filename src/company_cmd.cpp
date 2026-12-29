@@ -48,7 +48,6 @@
 #include "station_map.h"
 #include "tunnelbridge_map.h"
 #include "waypoint_base.h"
-#include "track_access.h"
 
 #include "widgets/company_widget.h"
 #include "widgets/statusbar_widget.h"
@@ -1421,27 +1420,43 @@ bool IsRailTileOwnedBy(TileIndex tile, Owner owner)
 	}
 }
 
+/** Why a renter train blocks revoking track access. */
+enum class TrackAccessRevokeReason : uint8_t {
+	None,
+	TrainOnTrack,       ///< A train of the renter is on the owner's rail tile.
+	ReservationOnTrack, ///< A train of the renter has a reservation on the owner's rail tile.
+	WaypointOrder,      ///< A train of the renter has an order to a rail waypoint of the owner.
+};
+
+/** A renter train that blocks revoking track access, and the reason why. */
+struct TrackAccessRevokeBlocker {
+	VehicleID vehicle = VehicleID::Invalid(); ///< Front vehicle of the blocking train.
+	TrackAccessRevokeReason reason = TrackAccessRevokeReason::None; ///< Why the train blocks the revoke.
+};
+
 /**
- * Check if a company has a train on rail tiles owned by another company.
+ * Find a renter train on rail tiles owned by another company.
  * @param renter The company using the track.
  * @param owner The company owning the track.
- * @return \c true if a renter train is on an owner rail tile.
+ * @return Front vehicle of a renter train on an owner rail tile, or an invalid ID.
  */
-static bool CompanyHasTrainOnTrack(CompanyID renter, Owner owner)
+static VehicleID FindTrainOnTrack(CompanyID renter, Owner owner)
 {
 	for (const Vehicle *v : Vehicle::Iterate()) {
-		if (v->owner == renter && v->type == VehicleType::Train && IsRailTileOwnedBy(v->tile, owner)) return true;
+		if (v->owner == renter && v->type == VehicleType::Train && IsRailTileOwnedBy(v->tile, owner)) {
+			return v->First()->index;
+		}
 	}
-	return false;
+	return VehicleID::Invalid();
 }
 
 /**
- * Check if a company has a rail reservation on tiles owned by another company.
+ * Find a renter train with a rail reservation on tiles owned by another company.
  * @param renter The company using the track.
  * @param owner The company owning the track.
- * @return \c true if a renter reservation reaches an owner rail tile.
+ * @return Front vehicle of a renter train with a reservation reaching an owner rail tile, or an invalid ID.
  */
-static bool CompanyHasReservationOnTrack(CompanyID renter, Owner owner)
+static VehicleID FindTrainWithReservationOnTrack(CompanyID renter, Owner owner)
 {
 	for (const Train *t : Train::Iterate()) {
 		if (t->owner != renter || !t->IsFrontEngine()) continue;
@@ -1450,7 +1465,7 @@ static bool CompanyHasReservationOnTrack(CompanyID renter, Owner owner)
 		Trackdir td = moving_front->GetVehicleTrackdir();
 		if (!IsValidTrackdir(td)) continue;
 
-		if (IsRailTileOwnedBy(tile, owner) && HasReservedTracks(tile, TrackdirToTrack(td))) return true;
+		if (IsRailTileOwnedBy(tile, owner) && HasReservedTracks(tile, TrackdirToTrack(td))) return t->index;
 
 		CFollowTrackRail ft(t->owner, GetAllCompatibleRailTypes(t->railtypes), true);
 		while (ft.Follow(tile, td)) {
@@ -1458,11 +1473,11 @@ static bool CompanyHasReservationOnTrack(CompanyID renter, Owner owner)
 			TrackdirBits reserved = ft.new_td_bits & TrackBitsToTrackdirBits(GetReservedTrackbits(tile));
 			if (reserved.None()) break;
 			td = FindFirstTrackdir(reserved);
-			if (IsRailTileOwnedBy(tile, owner)) return true;
+			if (IsRailTileOwnedBy(tile, owner)) return t->index;
 			if (IsRailDepotTile(tile)) break;
 		}
 	}
-	return false;
+	return VehicleID::Invalid();
 }
 
 /**
@@ -1479,30 +1494,56 @@ static bool IsOrderToOwnerRailWaypoint(const Order *order, Owner owner)
 }
 
 /**
- * Check if a company has a train that may still enter another company's rail track
- * after a revoke: a train that passed the owner's checkpoint (until it leaves the
- * owner's track), or a train with a current or upcoming order to a rail waypoint of the owner.
- * The current order is the order at cur_real_order_index, so orders the train already
- * passed are ignored.
+ * Find the train that blocks revoking track access, and the reason why.
+ * A train on the track is reported first, then a reservation, then an
+ * order to a rail waypoint of the owner.
  * @param renter The company using the track.
- * @param owner The owner of the track.
- * @return \c true if a renter train may still enter the owner's rail track.
+ * @param owner The company owning the track.
+ * @return The blocking train and reason, or an invalid vehicle and None when revoke is allowed.
  */
-static bool CompanyMayStillEnterTrack(CompanyID renter, Owner owner)
+static TrackAccessRevokeBlocker FindTrackAccessRevokeBlocker(CompanyID renter, Owner owner)
 {
+	VehicleID vehicle = FindTrainOnTrack(renter, owner);
+	if (vehicle != VehicleID::Invalid()) return {vehicle, TrackAccessRevokeReason::TrainOnTrack};
+
+	vehicle = FindTrainWithReservationOnTrack(renter, owner);
+	if (vehicle != VehicleID::Invalid()) return {vehicle, TrackAccessRevokeReason::ReservationOnTrack};
+
 	for (const Train *t : Train::Iterate()) {
 		if (t->owner != renter || !t->IsFrontEngine()) continue;
-		TrackAccessTrainState state;
-		state.passed_checkpoint = t->track_access_checkpoints.Test(owner);
 		for (VehicleOrderID i = t->cur_real_order_index; i < t->GetNumOrders(); ++i) {
 			if (IsOrderToOwnerRailWaypoint(t->GetOrder(i), owner)) {
-				state.has_order_to_owner_rail_waypoint = true;
-				break;
+				return {t->index, TrackAccessRevokeReason::WaypointOrder};
 			}
 		}
-		if (TrackAccessTrainMayStillEnterOwnerTrack(state)) return true;
 	}
-	return false;
+	return {};
+}
+
+/**
+ * Build the error shown when revoking track access is blocked.
+ * @param blocker The blocking train and reason.
+ * @return The command error.
+ */
+static CommandCost TrackAccessRevokeBlockedError(const TrackAccessRevokeBlocker &blocker)
+{
+	CommandCost error(STR_ERROR_TRACK_ACCESS_IN_USE);
+	if (!IsLocalCompany()) return error;
+
+	switch (blocker.reason) {
+		case TrackAccessRevokeReason::TrainOnTrack:
+			error.SetEncodedMessage(GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_ON_TRACK, blocker.vehicle));
+			break;
+		case TrackAccessRevokeReason::ReservationOnTrack:
+			error.SetEncodedMessage(GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_RESERVATION, blocker.vehicle));
+			break;
+		case TrackAccessRevokeReason::WaypointOrder:
+			error.SetEncodedMessage(GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_WAYPOINT_ORDER, blocker.vehicle));
+			break;
+		default:
+			break;
+	}
+	return error;
 }
 
 /**
@@ -1522,11 +1563,9 @@ CommandCost CmdSetTrackAccess(DoCommandFlags flags, CompanyID other_company, boo
 
 	Company *c = Company::Get(_current_company);
 
-	if (!allow && TrackAccessRevokeBlocked(c->track_access.Test(other_company),
-			CompanyHasTrainOnTrack(other_company, _current_company),
-			CompanyHasReservationOnTrack(other_company, _current_company),
-			CompanyMayStillEnterTrack(other_company, _current_company))) {
-		return CommandCost(STR_ERROR_TRACK_ACCESS_IN_USE);
+	if (!allow && c->track_access.Test(other_company)) {
+		const TrackAccessRevokeBlocker blocker = FindTrackAccessRevokeBlocker(other_company, _current_company);
+		if (blocker.reason != TrackAccessRevokeReason::None) return TrackAccessRevokeBlockedError(blocker);
 	}
 
 	if (flags.Test(DoCommandFlag::Execute)) {

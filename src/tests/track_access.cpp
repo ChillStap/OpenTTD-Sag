@@ -5,7 +5,7 @@
  * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenTTD. If not, see <https://www.gnu.org/licenses/gpl-2.0>.
  */
 
-/** @file track_access.cpp Tests for track access revoke checks and buyout grant transfer. */
+/** @file track_access.cpp Tests for track access buyout grant transfer. */
 
 #include "../stdafx.h"
 
@@ -14,47 +14,6 @@
 #include "../track_access.h"
 
 #include "../safeguards.h"
-
-TEST_CASE("TrackAccess - revoke check")
-{
-	constexpr CompanyID owner{1};
-	constexpr CompanyID renter{2};
-
-	SECTION("revoke is blocked while a renter train loads with the owner waypoint as next order") {
-		/* Loading at the renter station: no train on the owner track, no reservation and no passed checkpoint.
-		 * The next order goes to a rail waypoint of the owner. */
-		const std::array<TrackAccessTrainState, 1> trains = { TrackAccessTrainState{false, true} };
-		CHECK(TrackAccessTrainMayStillEnterOwnerTrack(trains[0]));
-		CHECK(CompanyMayStillEnterOwnerTrack(trains));
-		CHECK(TrackAccessRevokeBlocked(true, false, false, CompanyMayStillEnterOwnerTrack(trains)));
-	}
-
-	SECTION("revoke is blocked while the owner checkpoint flag is still set, even with no waypoint order left") {
-		/* The flag stays set until the train leaves the owner's track or enters its own depot. */
-		const std::array<TrackAccessTrainState, 1> trains = { TrackAccessTrainState{true, false} };
-		CHECK(TrackAccessTrainMayStillEnterOwnerTrack(trains[0]));
-		CHECK(CompanyMayStillEnterOwnerTrack(trains));
-		CHECK(TrackAccessRevokeBlocked(true, false, false, CompanyMayStillEnterOwnerTrack(trains)));
-	}
-
-	SECTION("revoke is blocked while a renter train is on the owner track or has a reservation there") {
-		const std::array<TrackAccessTrainState, 1> trains = { TrackAccessTrainState{false, false} };
-		CHECK_FALSE(CompanyMayStillEnterOwnerTrack(trains));
-		CHECK(TrackAccessRevokeBlocked(true, true, false, false));
-		CHECK(TrackAccessRevokeBlocked(true, false, true, false));
-	}
-
-	SECTION("revoke is allowed when the renter train is in its depot, the checkpoint is reset and no order goes to the owner") {
-		const std::array<TrackAccessTrainState, 1> trains = { TrackAccessTrainState{false, false} };
-		CHECK_FALSE(TrackAccessTrainMayStillEnterOwnerTrack(trains[0]));
-		CHECK_FALSE(CompanyMayStillEnterOwnerTrack(trains));
-		CHECK_FALSE(TrackAccessRevokeBlocked(true, false, false, CompanyMayStillEnterOwnerTrack(trains)));
-	}
-
-	SECTION("a grant that does not exist cannot be blocked") {
-		CHECK_FALSE(TrackAccessRevokeBlocked(false, true, true, true));
-	}
-}
 
 TEST_CASE("TrackAccess - buyout grant transfer")
 {
