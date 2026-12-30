@@ -33,6 +33,8 @@
 #include "window_func.h"
 #include "timer/timer.h"
 #include "company_func.h"
+#include "company_base.h"
+#include "economy_cmd.h"
 #include "vehicle_base.h"
 #include "gamelog.h"
 #include "ai/ai.hpp"
@@ -2056,6 +2058,140 @@ static bool ConDumpTrackAccess(std::span<std::string_view>)
 	return true;
 }
 
+/** Act as another company controlled through shares. @copydoc IConsoleCmdProc */
+static bool ConActAs(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2) {
+		IConsolePrint(CC_HELP, "Act as a company controlled through shares. Usage: 'act_as <company-id> [force]'. 'force' skips the local control check.");
+		return true;
+	}
+
+	auto company_id = ParseCompanyID(argv[1]);
+	if (!company_id.has_value() || !Company::IsValidID(*company_id)) {
+		IConsolePrint(CC_ERROR, "Company does not exist.");
+		return true;
+	}
+
+	const bool force = argv.size() >= 3 && argv[2] == "force";
+	if (force) {
+		bool allow_force = false;
+#ifndef NDEBUG
+		allow_force = true;
+#else
+		const char *env = std::getenv("OPENTTD_TEST_ACT_AS_FORCE");
+		allow_force = env != nullptr && std::string_view(env) == "1";
+#endif
+		if (!allow_force) {
+			IConsolePrint(CC_ERROR, "The 'force' option is only available in test builds.");
+			return true;
+		}
+	}
+	if (!StartActingAsCompany(*company_id, force)) {
+		IConsolePrint(CC_ERROR, "Cannot act as company #{}: you do not control it.", *company_id + 1);
+		return true;
+	}
+
+	IConsolePrint(CC_DEFAULT, "Now acting as company #{}.", *company_id + 1);
+	return true;
+}
+
+/** Stop acting as another company. @copydoc IConsoleCmdProc */
+static bool ConStopActing(std::span<std::string_view>)
+{
+	if (!IsActingAsOtherCompany()) {
+		IConsolePrint(CC_DEFAULT, "Not acting as another company.");
+		return true;
+	}
+
+	StopActingAsCompany();
+	IConsolePrint(CC_DEFAULT, "Stopped acting as another company.");
+	return true;
+}
+
+/** Buy shares in another company. @copydoc IConsoleCmdProc */
+static bool ConBuyShares(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2 || argv.size() > 3) {
+		IConsolePrint(CC_HELP, "Buy shares in another company. Usage: 'buy_shares <company-id> [count]'.");
+		return true;
+	}
+
+	if (!Company::IsValidID(_local_company)) {
+		IConsolePrint(CC_ERROR, "You are not in a company.");
+		return true;
+	}
+
+	auto company_id = ParseCompanyID(argv[1]);
+	if (!company_id.has_value() || !Company::IsValidID(*company_id)) {
+		IConsolePrint(CC_ERROR, "Company does not exist.");
+		return true;
+	}
+
+	uint count = 5;
+	if (argv.size() == 3) {
+		auto parsed = ParseType<uint>(argv[2]);
+		if (!parsed.has_value() || *parsed == 0 || *parsed > MAX_COMPANY_SHARES) {
+			IConsolePrint(CC_ERROR, "Share count must be between 1 and {}.", MAX_COMPANY_SHARES);
+			return true;
+		}
+		count = *parsed;
+	}
+
+	AutoRestoreBackup cur_company(_current_company, _local_company);
+	Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, *company_id, static_cast<uint8_t>(std::min<uint>(count, MAX_COMPANY_SHARES)));
+	return true;
+}
+
+/** Sell shares in another company. @copydoc IConsoleCmdProc */
+static bool ConSellShares(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2 || argv.size() > 3) {
+		IConsolePrint(CC_HELP, "Sell shares in another company. Usage: 'sell_shares <company-id> [count]'.");
+		return true;
+	}
+
+	if (!Company::IsValidID(_local_company)) {
+		IConsolePrint(CC_ERROR, "You are not in a company.");
+		return true;
+	}
+
+	auto company_id = ParseCompanyID(argv[1]);
+	if (!company_id.has_value() || !Company::IsValidID(*company_id)) {
+		IConsolePrint(CC_ERROR, "Company does not exist.");
+		return true;
+	}
+
+	uint count = 5;
+	if (argv.size() == 3) {
+		auto parsed = ParseType<uint>(argv[2]);
+		if (!parsed.has_value() || *parsed == 0 || *parsed > MAX_COMPANY_SHARES) {
+			IConsolePrint(CC_ERROR, "Share count must be between 1 and {}.", MAX_COMPANY_SHARES);
+			return true;
+		}
+		count = *parsed;
+	}
+
+	AutoRestoreBackup cur_company(_current_company, _local_company);
+	Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, *company_id, static_cast<uint8_t>(std::min<uint>(count, MAX_COMPANY_SHARES)));
+	return true;
+}
+
+/** Dump share ownership and control. @copydoc IConsoleCmdProc */
+static bool ConDumpShares(std::span<std::string_view>)
+{
+	for (const Company *c : Company::Iterate()) {
+		const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
+		IConsolePrint(CC_DEFAULT, "SHARES: company={} unowned={} price={}", c->index.base(), unowned, CalculateSharePrice(c));
+		for (const Company *owner : Company::Iterate()) {
+			const uint amount = GetAmountOwnedBy(c, owner->index);
+			if (amount != 0) IConsolePrint(CC_DEFAULT, "SHARES_OWNER: company={} owner={} count={}", c->index.base(), owner->index.base(), amount);
+		}
+		const CompanyID controller = GetControllingCompany(c->index);
+		IConsolePrint(CC_DEFAULT, "SHARES_CONTROL: company={} controller={}", c->index.base(), Company::IsValidID(controller) ? controller.base() : -1);
+	}
+	return true;
+}
+
 /** List all companies. @copydoc IConsoleCmdProc */
 static bool ConCompanies(std::span<std::string_view> argv)
 {
@@ -3074,6 +3210,11 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("rescan_game",             ConRescanGame);
 
 	IConsole::CmdRegister("companies",               ConCompanies);
+	IConsole::CmdRegister("act_as",                  ConActAs);
+	IConsole::CmdRegister("stop_acting",             ConStopActing);
+	IConsole::CmdRegister("buy_shares",              ConBuyShares);
+	IConsole::CmdRegister("sell_shares",             ConSellShares);
+	IConsole::CmdRegister("dump_shares",             ConDumpShares);
 	IConsole::AliasRegister("players",               "companies");
 	IConsole::CmdRegister("dump_track_access",       ConDumpTrackAccess);
 

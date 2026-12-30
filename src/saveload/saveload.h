@@ -426,6 +426,7 @@ enum class SaveLoadVersion : uint16_t {
 	EngineRenewsOwnership, ///< Saveload version: 369, GitHub pull request: 16186\n Engine renews are now owned by company or group instead of a pool.
 
 	TrackAccess, ///< Track access leasing between companies.
+	CompanyShares, ///< Company share ownership, using #MAX_COMPANY_SHARES shares of 1% each.
 
 	MaxVersion, ///< Highest possible saveload version.
 };

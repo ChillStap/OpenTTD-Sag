@@ -229,6 +229,50 @@ uint8_t NetworkSpectatorCount()
 
 
 /**
+ * Resolve the company identity for a chat message.
+ * A client may chat as its own company or as a company it controls.
+ * @param ci Client information of the sender.
+ * @param requested_company The company the sender wants to speak as.
+ * @return The company identity to use for the message.
+ */
+CompanyID NetworkResolveChatSenderCompany(const NetworkClientInfo *ci, CompanyID requested_company)
+{
+	if (ci == nullptr) return requested_company;
+	if (requested_company == ci->client_playas) return requested_company;
+	if (Company::IsValidID(requested_company) && DoesCompanyControl(ci->client_playas, requested_company)) return requested_company;
+	return ci->client_playas;
+}
+
+/**
+ * Check whether a client may call a command as a company.
+ * @param playas The company the client is currently playing as.
+ * @param command_company The company in the command packet.
+ * @param allow_new_company True when this is a new-company request from a new-company client.
+ * @return Allowed, Rejected (without kick) or Kicked.
+ */
+CommandAccessResult NetworkCheckCommandAccess(CompanyID playas, CompanyID command_company, bool allow_new_company)
+{
+	if (allow_new_company || playas == command_company || DoesCompanyControl(playas, command_company)) return CommandAccessResult::Allowed;
+	return Company::IsValidID(command_company) ? CommandAccessResult::Rejected : CommandAccessResult::Kicked;
+}
+
+/**
+ * Get the display name for the sender of a chat message.
+ * When acting as a controlled company the manager of that company is shown.
+ * @param ci Client information of the sender.
+ * @param sender_company Company identity used for the message.
+ * @return The name to show in chat.
+ */
+std::string NetworkGetChatSenderName(const NetworkClientInfo *ci, CompanyID sender_company)
+{
+	if (ci == nullptr) return {};
+	if (Company::IsValidID(sender_company) && sender_company != ci->client_playas) {
+		return GetString(STR_PRESIDENT_NAME, sender_company);
+	}
+	return ci->client_name;
+}
+
+/**
  * Writes a text-message to the console and the chat box.
  * @param action The network action that lead to this message.
  * @param colour The color for the message.

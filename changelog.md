@@ -1,3 +1,8 @@
+## Unreleased
+
+- Feature: Company share trading, majority control, monthly dividends, share-based takeover rules, acting limits and AI share trading
+- Feature: [Script] API for buying, selling and querying company shares in ScriptCompany
+
 ## 16.x
 
 ### 16.0 (2026-12-19)

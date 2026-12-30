@@ -63,6 +63,8 @@ void UpdateObjectColours(const Company *c);
 
 CompanyID _local_company;   ///< Company controlled by the human player at this client. Can also be #COMPANY_SPECTATOR.
 CompanyID _current_company; ///< Company currently doing an action.
+static CompanyID _home_company = INVALID_OWNER; ///< Own company of the local player while acting as another company.
+static bool _stop_acting_deferred = false; ///< Stop acting once the game tick is finished.
 TypedIndexContainer<std::array<Colours, MAX_COMPANIES>, CompanyID> _company_colours; ///< NOSAVE: can be determined from company structs.
 std::string _company_manager_face; ///< for company manager face storage in openttd.cfg
 uint _cur_company_tick_index;             ///< used to generate a name for one company that doesn't have a name yet per tick
@@ -97,6 +99,9 @@ Company::~Company()
 	for (Company *c : Company::Iterate()) {
 		c->track_access.Reset(this->index);
 		c->track_access_by.Reset(this->index);
+		for (auto &share_owner : c->share_owners) {
+			if (share_owner == this->index) share_owner = INVALID_OWNER;
+		}
 	}
 
 	CloseCompanyWindows(this->index);
@@ -138,6 +143,9 @@ void SetLocalCompany(CompanyID new_company, bool switching_game)
 	/* company could also be COMPANY_SPECTATOR or OWNER_NONE */
 	assert(Company::IsValidID(new_company) || new_company == COMPANY_SPECTATOR || new_company == OWNER_NONE);
 
+	_home_company = INVALID_OWNER;
+	_stop_acting_deferred = false;
+
 	/* If actually changing to another company, several windows need closing */
 	bool switching_company = _local_company != new_company;
 
@@ -169,6 +177,242 @@ void SetLocalCompany(CompanyID new_company, bool switching_game)
 		InvalidateWindowClassesData(WindowClass::CompanyLivery, -1);
 		ResetVehicleColourMap();
 	}
+}
+
+/**
+ * Get the number of shares owned by a company.
+ * @param c Company whose shares to count.
+ * @param owner Share owner to count.
+ * @return Number of shares owned by \a owner.
+ */
+uint GetAmountOwnedBy(const Company *c, Owner owner)
+{
+	return static_cast<uint>(std::count(c->share_owners.begin(), c->share_owners.end(), owner));
+}
+
+/**
+ * Check if one company controls another company through shares.
+ * @param owner Company that wants to control.
+ * @param target Company to control.
+ * @return \c true if \a owner controls \a target.
+ */
+bool DoesCompanyControl(CompanyID owner, CompanyID target)
+{
+	if (!Company::IsValidID(owner) || !Company::IsValidID(target)) return false;
+	if (owner == target) return true;
+	if (!_settings_game.economy.company_shares) return false;
+	return GetAmountOwnedBy(Company::Get(target), owner) >= COMPANY_CONTROL_SHARES;
+}
+
+/**
+ * Calculate the price of one 1% share in a company.
+ * A share costs 1% of the company value.
+ * @param c Company whose share to price.
+ * @return Price of one 1% share.
+ */
+Money CalculateSharePrice(const Company *c)
+{
+	const Money value = CalculateCompanyValue(c) - c->share_capital;
+	return std::max<Money>(1, value / (COMPANY_TOTAL_SHARES));
+}
+
+/**
+ * Calculate the dividend paid for each owned share in a company per month.
+ * @param c Company whose shares to pay a dividend on.
+ * @return The dividend per share, at least 1.
+ */
+Money CalculateShareDividend(const Company *c)
+{
+	return std::max<Money>(1, CalculateSharePrice(c) / 100);
+}
+
+/**
+ * Pay one month of dividends on the owned shares in a company.
+ * Unowned shares and shares held by the company itself get no dividend.
+ * @param c Company paying the dividend.
+ * @return The total dividend paid, or 0 if nothing was paid.
+ */
+Money PayShareDividends(Company *c)
+{
+	if (c == nullptr || !_settings_game.economy.company_shares) return 0;
+
+	const Money per_share = CalculateShareDividend(c);
+	Money total = 0;
+	for (Owner owner : c->share_owners) {
+		if (Company::IsValidID(owner) && owner != c->index) total += per_share;
+	}
+	if (total == 0 || c->money < total) return 0;
+
+	SubtractMoneyFromCompany(c->index, CommandCost(ExpensesType::Other, total));
+	for (const Company *owner : Company::Iterate()) {
+		if (owner->index == c->index) continue;
+		const uint count = GetAmountOwnedBy(c, owner->index);
+		if (count == 0) continue;
+		SubtractMoneyFromCompany(owner->index, CommandCost(ExpensesType::Other, -per_share * count));
+	}
+	SetWindowClassesDirty(WindowClass::Company);
+	return total;
+}
+
+/**
+ * Get the company that controls a target company through shares.
+ * @param target Company to check.
+ * @return The controlling company, or #INVALID_OWNER if none controls it.
+ */
+CompanyID GetControllingCompany(CompanyID target)
+{
+	if (!Company::IsValidID(target) || !_settings_game.economy.company_shares) return INVALID_OWNER;
+	for (const Company *owner : Company::Iterate()) {
+		if (owner->index != target && DoesCompanyControl(owner->index, target)) return owner->index;
+	}
+	return INVALID_OWNER;
+}
+
+/**
+ * Pick a share trade for an AI company.
+ * AI companies buy shares in another company until they control it, buy back
+ * their own unowned shares when another company gets close to control, and
+ * sell share holdings when they are in debt. A company already controlled by
+ * another company does not trade shares.
+ * @param c The AI company to pick a trade for.
+ * @return The share trade to execute, or an action of None.
+ */
+AIShareDecision DecideAIShareTrade(const Company *c)
+{
+	AIShareDecision decision{};
+	if (c == nullptr || !c->is_ai || c->bankrupt_asked.Any() || !_settings_game.economy.company_shares) return decision;
+	if (Company::IsValidID(GetControllingCompany(c->index))) return decision;
+
+	/* Sell shares if the company is in debt. */
+	if (c->money < 0) {
+		for (const Company *target : Company::Iterate()) {
+			if (target->index == c->index) continue;
+			const uint owned = GetAmountOwnedBy(target, c->index);
+			if (owned == 0) continue;
+			const uint sellable = DoesCompanyControl(c->index, target->index) ? owned - std::min(owned, COMPANY_CONTROL_SHARES) : owned;
+			if (sellable == 0) continue;
+			const uint8_t count = static_cast<uint8_t>(std::min<uint>(5, sellable));
+			if (!_settings_game.difficulty.infinite_money && target->money < CalculateSharePrice(target) * count) continue;
+			decision.action = AIShareAction::Sell;
+			decision.target = target->index;
+			decision.count = count;
+			return decision;
+		}
+	}
+
+	const Money reserve = std::max<Money>(10000, CalculateCompanyValue(c) / 4);
+
+	/* Defend against a company that is getting close to control: buy own unowned shares. */
+	const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
+	if (unowned > 0) {
+		bool threatened = false;
+		for (const Company *other : Company::Iterate()) {
+			if (other->index != c->index && GetAmountOwnedBy(c, other->index) >= COMPANY_CONTROL_SHARES / 2) {
+				threatened = true;
+				break;
+			}
+		}
+		if (threatened) {
+			const uint8_t count = static_cast<uint8_t>(std::min<uint>(5, unowned));
+			if (c->money >= CalculateSharePrice(c) * count + reserve) {
+				decision.action = AIShareAction::Buy;
+				decision.target = c->index;
+				decision.count = count;
+				return decision;
+			}
+		}
+	}
+
+	/* Buy shares in another company until the AI controls it. */
+	const Company *best = nullptr;
+	uint best_owned = 0;
+	Money best_price = 0;
+	for (const Company *target : Company::Iterate()) {
+		if (target->index == c->index || target->bankrupt_asked.Any()) continue;
+		if (Company::IsValidID(GetControllingCompany(target->index))) continue;
+		const uint available = GetAmountOwnedBy(target, INVALID_OWNER);
+		if (available == 0) continue;
+		const uint owned = GetAmountOwnedBy(target, c->index);
+		if (owned >= COMPANY_CONTROL_SHARES) continue;
+		const uint count = std::min<uint>(5, std::min<uint>(available, COMPANY_CONTROL_SHARES - owned));
+		const Money price = CalculateSharePrice(target);
+		if (c->money < price * count + reserve) continue;
+		if (best == nullptr || owned > best_owned || (owned == best_owned && price < best_price)) {
+			best = target;
+			best_owned = owned;
+			best_price = price;
+			decision.action = AIShareAction::Buy;
+			decision.target = target->index;
+			decision.count = static_cast<uint8_t>(count);
+		}
+	}
+
+	return decision;
+}
+
+/**
+ * Get the player's own company, even while acting as another company.
+ * @return Player's own company.
+ */
+CompanyID GetHomeCompany()
+{
+	return _home_company != INVALID_OWNER ? _home_company : _local_company;
+}
+
+/**
+ * Check if the local player is acting as another company.
+ * @return \c true if acting as another company.
+ */
+bool IsActingAsOtherCompany()
+{
+	return _home_company != INVALID_OWNER;
+}
+
+/**
+ * Perform actions as another company controlled by the player's own company.
+ * @param company Company to act as.
+ * @return \c true if the change succeeded.
+ */
+bool StartActingAsCompany(CompanyID company, bool force)
+{
+	CompanyID home = GetHomeCompany();
+	if (!Company::IsValidID(company) || company == home || company == _local_company) return false;
+	if (!force && !DoesCompanyControl(home, company)) return false;
+
+	if (_current_company != _local_company) {
+		/* Called from a script outside the command context; restore the temporary current company after switching. */
+		AutoRestoreBackup cur_company(_current_company, _local_company);
+		SetLocalCompany(company);
+	} else {
+		SetLocalCompany(company);
+	}
+	_home_company = home;
+	return true;
+}
+
+/**
+ * Stop acting as another company and return to the player's own company.
+ */
+void StopActingAsCompany()
+{
+	_stop_acting_deferred = false;
+	if (!IsActingAsOtherCompany()) return;
+
+	CompanyID home = _home_company;
+	_home_company = INVALID_OWNER;
+	SetLocalCompany(Company::IsValidID(home) ? home : COMPANY_SPECTATOR);
+}
+
+/**
+ * Process deferred acting changes after the game tick.
+ * Switching companies is not allowed while the game tick temporarily uses
+ * OWNER_NONE as the current company. Acting can also start from a script
+ * callback during the tick, so sync the restored current company afterwards.
+ */
+void ProcessDeferredActingChanges()
+{
+	if (_stop_acting_deferred) StopActingAsCompany();
+	if (IsActingAsOtherCompany() && _current_company != _local_company) _current_company = _local_company;
 }
 
 /**
@@ -725,6 +969,8 @@ void StartupCompanies()
 void InitializeCompanies()
 {
 	_cur_company_tick_index = 0;
+	_home_company = INVALID_OWNER;
+	_stop_acting_deferred = false;
 }
 
 /**
@@ -778,13 +1024,15 @@ static void HandleBankruptcyTakeover(Company *c)
 	if (c->bankrupt_asked.All()) return;
 
 	Company *best = nullptr;
-	int32_t best_performance = -1;
+	int32_t best_performance = 0;
+	const CompanyID controller = GetControllingCompany(c->index);
 
-	/* Ask the company with the highest performance history first */
+	/* Ask a controller through shares first, otherwise the company with the highest performance history. */
 	for (Company *c2 : Company::Iterate()) {
+		if (controller != INVALID_OWNER && c2->index != controller) continue;
 		if (c2->bankrupt_asked.None() && // Don't ask companies going bankrupt themselves
 				!c->bankrupt_asked.Test(c2->index) &&
-				best_performance < c2->old_economy[1].performance_history &&
+				(best == nullptr || best_performance < c2->old_economy[1].performance_history) &&
 				CheckTakeoverVehicleLimit(c2->index, c->index)) {
 			best_performance = c2->old_economy[1].performance_history;
 			best = c2;
@@ -792,7 +1040,7 @@ static void HandleBankruptcyTakeover(Company *c)
 	}
 
 	/* Asked all companies? */
-	if (best_performance == -1) {
+	if (best == nullptr) {
 		c->bankrupt_asked.Set();
 		return;
 	}
@@ -811,6 +1059,17 @@ static void HandleBankruptcyTakeover(Company *c)
 void OnTick_Companies()
 {
 	if (_game_mode == GameMode::Editor) return;
+
+	if (IsActingAsOtherCompany()) {
+		const CompanyID home = _home_company;
+		if (!Company::IsValidID(_local_company) || !Company::IsValidID(home) || !DoesCompanyControl(home, _local_company)) {
+			if (_current_company == _local_company) {
+				StopActingAsCompany();
+			} else {
+				_stop_acting_deferred = true;
+			}
+		}
+	}
 
 	Company *c = Company::GetIfValid(_cur_company_tick_index);
 	if (c != nullptr) {
@@ -1382,6 +1641,7 @@ CommandCost CmdGiveMoney(DoCommandFlags flags, Money money, CompanyID dest_compa
 	/* You can only transfer funds that is in excess of your loan */
 	if (c->money - c->current_loan < amount.GetCost() || amount.GetCost() < 0) return CommandCost(STR_ERROR_INSUFFICIENT_FUNDS);
 	if (!Company::IsValidID(dest_company)) return CMD_ERROR;
+	if (IsActingAsOtherCompany() && dest_company == GetHomeCompany()) return CommandCost(STR_ERROR_CANNOT_GIVE_MONEY_WHILE_ACTING);
 
 	if (flags.Test(DoCommandFlag::Execute)) {
 		/* Add money to company */

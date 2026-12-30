@@ -19,6 +19,14 @@
  *
  * This version is not yet released. The following changes are not set in stone yet.
  *
+ * API additions:
+ * \li AICompany::BuyShares
+ * \li AICompany::SellShares
+ * \li AICompany::GetShareCount
+ * \li AICompany::GetUnownedShareCount
+ * \li AICompany::GetShareOwner
+ * \li AICompany::GetControllingCompany
+ *
  * \b 16.0
  *
  * API additions:

@@ -14,7 +14,11 @@
 #include "company_type.h"
 
 CommandCost CmdBuyCompany(DoCommandFlags flags, CompanyID target_company, bool hostile_takeover);
+CommandCost CmdBuyShareInCompany(DoCommandFlags flags, CompanyID target_company, uint8_t count);
+CommandCost CmdSellShareInCompany(DoCommandFlags flags, CompanyID target_company, uint8_t count);
 
 DEF_CMD_TRAIT(Commands::BuyCompany, CmdBuyCompany, {}, CommandType::MoneyManagement)
+DEF_CMD_TRAIT(Commands::BuyShareInCompany, CmdBuyShareInCompany, CommandFlag::NoEst, CommandType::MoneyManagement)
+DEF_CMD_TRAIT(Commands::SellShareInCompany, CmdSellShareInCompany, CommandFlag::NoEst, CommandType::MoneyManagement)
 
 #endif /* ECONOMY_CMD_H */

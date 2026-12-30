@@ -1897,6 +1897,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 					EndContainer(),
 				EndContainer(),
 
+				NWidget(WWT_TEXT, Colours::Invalid, WID_C_DESC_SHARES_TITLE), SetStringTip(STR_COMPANY_VIEW_SHARES_TITLE),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_C_DESC_SHARES), SetMinimalTextLines(7, 0), SetFill(1, 0),
+
 				/* Multi player buttons. */
 				NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_normal, 0), SetPIPRatio(1, 0, 0),
 					NWidget(NWID_VERTICAL), SetPIP(0, WidgetDimensions::unscaled.vsep_normal, 0),
@@ -1906,6 +1909,11 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_GIVE_MONEY),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_GIVE_MONEY), SetStringTip(STR_COMPANY_VIEW_GIVE_MONEY_BUTTON, STR_COMPANY_VIEW_GIVE_MONEY_TOOLTIP),
 						EndContainer(),
+						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_ACT_AS_COMPANY),
+							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_ACT_AS_COMPANY), SetStringTip(STR_COMPANY_VIEW_PERFORM_ACTIONS, STR_COMPANY_VIEW_PERFORM_ACTIONS_TOOLTIP),
+						EndContainer(),
+						NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_BUY_SHARE), SetStringTip(STR_COMPANY_VIEW_BUY_SHARE_BUTTON, STR_COMPANY_VIEW_BUY_SHARE_TOOLTIP),
+						NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_SELL_SHARE), SetStringTip(STR_COMPANY_VIEW_SELL_SHARE_BUTTON, STR_COMPANY_VIEW_SELL_SHARE_TOOLTIP),
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_TRACK_ACCESS),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_TRACK_ACCESS), SetStringTip(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT, STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP),
 						EndContainer(),
@@ -1933,6 +1941,9 @@ static constexpr VehicleTypeIndexArray<const StringID> _company_view_vehicle_cou
 	STR_COMPANY_VIEW_TRAINS, STR_COMPANY_VIEW_ROAD_VEHICLES, STR_COMPANY_VIEW_SHIPS, STR_COMPANY_VIEW_AIRCRAFT
 };
 
+static void SellSharesConfirmationCallback(Window *w, bool confirmed);
+static void BuySharesConfirmationCallback(Window *w, bool confirmed);
+
 /**
  * Window with general information about a company
  */
@@ -1942,6 +1953,8 @@ struct CompanyWindow : Window
 	static constexpr CompanyWidgets INVALID_QUERY_WIDGET = WID_C_CAPTION;
 
 	CompanyWidgets query_widget{};
+	uint8_t pending_sell_count = 5; ///< Number of shares to sell after confirmation.
+	uint8_t pending_buy_count = 5; ///< Number of shares to buy after confirmation.
 
 	/** Display planes in the company window. */
 	enum CompanyWindowPlanes : uint8_t {
@@ -1989,7 +2002,42 @@ struct CompanyWindow : Window
 				this->GetWidget<NWidgetCore>(WID_C_TRACK_ACCESS)->SetString(granted ? STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE : STR_COMPANY_VIEW_TRACK_ACCESS_GRANT);
 			}
 			/* Enable/disable 'Hostile Takeover' button. */
-			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_HOSTILE_TAKEOVER)->SetDisplayedPlane((local || _local_company == COMPANY_SPECTATOR || !c->is_ai || _networking) ? SZSP_NONE : 0);
+			const CompanyID controller = GetControllingCompany(c->index);
+			const bool can_hostile_takeover = !local && _local_company != COMPANY_SPECTATOR && c->is_ai && !_networking && (!Company::IsValidID(controller) || controller == _local_company);
+			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_HOSTILE_TAKEOVER)->SetDisplayedPlane(can_hostile_takeover ? 0 : SZSP_NONE);
+
+			/* Show the button to act as a controlled company, or to stop acting. */
+			const CompanyID home = GetHomeCompany();
+			const bool show_stop_actions = this->IsStopActingButton();
+			const bool can_act_as = !local && Company::IsValidID(home) && home != c->index && DoesCompanyControl(home, c->index);
+			const bool show_act_as = show_stop_actions || can_act_as;
+			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_ACT_AS_COMPANY)->SetDisplayedPlane(show_act_as ? 0 : SZSP_NONE);
+			if (show_act_as) {
+				this->GetWidget<NWidgetCore>(WID_C_ACT_AS_COMPANY)->SetStringTip(
+					show_stop_actions ? STR_COMPANY_VIEW_STOP_ACTIONS : STR_COMPANY_VIEW_PERFORM_ACTIONS,
+					show_stop_actions ? STR_COMPANY_VIEW_STOP_ACTIONS_TOOLTIP : STR_COMPANY_VIEW_PERFORM_ACTIONS_TOOLTIP);
+			}
+
+			const bool valid_actor = Company::IsValidID(_local_company);
+			const bool trading_shares = valid_actor && _local_company != c->index && _settings_game.economy.company_shares;
+			const bool can_buy_share = trading_shares && GetAmountOwnedBy(c, INVALID_OWNER) > 0;
+			const bool can_sell_share = trading_shares && GetAmountOwnedBy(c, _local_company) > 0;
+			this->SetWidgetDisabledState(WID_C_BUY_SHARE, !can_buy_share);
+			this->SetWidgetDisabledState(WID_C_SELL_SHARE, !can_sell_share);
+			StringID buy_tip = STR_COMPANY_VIEW_BUY_SHARE_TOOLTIP;
+			StringID sell_tip = STR_COMPANY_VIEW_SELL_SHARE_TOOLTIP;
+			if (!_settings_game.economy.company_shares) {
+				buy_tip = sell_tip = STR_COMPANY_VIEW_SHARES_DISABLED_TOOLTIP;
+			} else if (!valid_actor) {
+				buy_tip = sell_tip = STR_COMPANY_VIEW_SHARES_UNAVAILABLE_TOOLTIP;
+			} else if (_local_company == c->index) {
+				buy_tip = sell_tip = STR_COMPANY_VIEW_SHARES_OWN_COMPANY_TOOLTIP;
+			} else {
+				if (!can_buy_share) buy_tip = STR_COMPANY_VIEW_SHARES_NO_UNOWNED_TOOLTIP;
+				if (!can_sell_share) sell_tip = STR_COMPANY_VIEW_SHARES_NONE_OWNED_TOOLTIP;
+			}
+			this->GetWidget<NWidgetCore>(WID_C_BUY_SHARE)->SetToolTip(buy_tip);
+			this->GetWidget<NWidgetCore>(WID_C_SELL_SHARE)->SetToolTip(sell_tip);
 
 			/* Multiplayer buttons. */
 			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_MULTIPLAYER)->SetDisplayedPlane((!_networking || !NetworkCanJoinCompany(c->index) || _local_company == c->index) ? (int)SZSP_NONE : 0);
@@ -2046,12 +2094,29 @@ struct CompanyWindow : Window
 				break;
 			}
 
+			case WID_C_DESC_SHARES: {
+				const uint control_tenths = COMPANY_CONTROL_SHARES * 1000 / COMPANY_TOTAL_SHARES;
+				size.width = GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_CONTROL_STATUS, COMPANY_CONTROL_SHARES, control_tenths / 10, control_tenths % 10)).width;
+				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_OWNED, MAX_COMPANY_SHARES)).width);
+				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_CONTROLLED_BY, CompanyID::Begin(), 1)).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_SHARES_NO_CONTROLLER).width);
+				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_PRICE, INT64_MAX)).width);
+				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_BUY_COST, 5, INT64_MAX)).width);
+				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_SELL_COST, 5, INT64_MAX)).width);
+				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_UNOWNED, 100, 0, MAX_COMPANY_SHARES)).width);
+				size.width += padding.width;
+				break;
+			}
+
 			case WID_C_VIEW_HQ:
 			case WID_C_BUILD_HQ:
 			case WID_C_RELOCATE_HQ:
 			case WID_C_VIEW_INFRASTRUCTURE:
 			case WID_C_GIVE_MONEY:
 			case WID_C_TRACK_ACCESS:
+			case WID_C_BUY_SHARE:
+			case WID_C_SELL_SHARE:
+			case WID_C_ACT_AS_COMPANY:
 			case WID_C_HOSTILE_TAKEOVER:
 			case WID_C_COMPANY_JOIN:
 				size.width = GetStringBoundingBox(STR_COMPANY_VIEW_VIEW_HQ_BUTTON).width;
@@ -2061,6 +2126,10 @@ struct CompanyWindow : Window
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_GIVE_MONEY_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_BUY_SHARE_BUTTON).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_SELL_SHARE_BUTTON).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_PERFORM_ACTIONS).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_STOP_ACTIONS).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_HOSTILE_TAKEOVER_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_JOIN).width);
 				size.width += padding.width;
@@ -2150,6 +2219,43 @@ struct CompanyWindow : Window
 			case WID_C_DESC_INFRASTRUCTURE_COUNTS:
 				DrawInfrastructureCountsWidget(r, c);
 				break;
+
+			case WID_C_DESC_SHARES: {
+				int y = r.top;
+				const int line_height = GetCharacterHeight(FontSize::Normal);
+				const uint owned = Company::IsValidID(_local_company) ? GetAmountOwnedBy(c, _local_company) : 0;
+				const uint control_tenths = COMPANY_CONTROL_SHARES * 1000 / COMPANY_TOTAL_SHARES;
+				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_CONTROL_STATUS, COMPANY_CONTROL_SHARES, control_tenths / 10, control_tenths % 10));
+				y += line_height;
+				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_OWNED, owned));
+				y += line_height;
+
+				const CompanyID controller = GetControllingCompany(c->index);
+				DrawString(r.left, r.right, y, controller != INVALID_OWNER ? GetString(STR_COMPANY_VIEW_SHARES_CONTROLLED_BY, controller, controller.base() + 1) : GetString(STR_COMPANY_VIEW_SHARES_NO_CONTROLLER));
+				y += line_height;
+
+				const Money price = CalculateSharePrice(c);
+				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_PRICE, price));
+				y += line_height;
+
+				const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
+				if (Company::IsValidID(_local_company) && _local_company != c->index && _settings_game.economy.company_shares) {
+					if (unowned > 0) {
+						const uint buy_count = std::min<uint>(5, unowned);
+						DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_BUY_COST, buy_count, price * buy_count));
+						y += line_height;
+					}
+					if (owned > 0) {
+						const uint sell_count = std::min<uint>(5, owned);
+						DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_SELL_COST, sell_count, price * sell_count));
+						y += line_height;
+					}
+				}
+
+				const uint tenths = unowned * 1000 / COMPANY_TOTAL_SHARES;
+				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_UNOWNED, tenths / 10, tenths % 10, unowned));
+				break;
+			}
 		}
 	}
 
@@ -2180,6 +2286,12 @@ struct CompanyWindow : Window
 		NWidgetResizeBase *wid = this->GetWidget<NWidgetResizeBase>(WID_C_FACE_TITLE);
 		int y = GetStringHeight(GetString(STR_COMPANY_VIEW_PRESIDENT_MANAGER_TITLE, this->owner), wid->current_x);
 		if (wid->UpdateVerticalSize(y)) this->ReInit(0, 0);
+	}
+
+	/** Check whether the action button stops acting as another company. */
+	bool IsStopActingButton() const
+	{
+		return IsActingAsOtherCompany() && (this->window_number == _local_company || this->window_number == GetHomeCompany());
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -2256,6 +2368,61 @@ struct CompanyWindow : Window
 				ShowBuyCompanyDialog(this->window_number, true);
 				break;
 
+			case WID_C_BUY_SHARE: {
+				if (!Company::IsValidID(_local_company)) break;
+				const Company *c = Company::Get(this->window_number);
+				const uint available = GetAmountOwnedBy(c, INVALID_OWNER);
+				if (available == 0) break;
+				uint share_count = IsShiftPressed() ? available : (IsCtrlPressed() ? 1 : 5);
+				share_count = std::min<uint>(share_count, available);
+				const Money cost = CalculateSharePrice(c) * share_count;
+				const uint owned = GetAmountOwnedBy(c, _local_company);
+				const bool gives_control = !DoesCompanyControl(_local_company, c->index) && owned + share_count >= COMPANY_CONTROL_SHARES;
+				const Money money = Company::Get(_local_company)->money;
+				if (gives_control || cost > money / 10) {
+					this->pending_buy_count = static_cast<uint8_t>(share_count);
+					ShowQuery(
+						GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_CAPTION),
+						GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_QUERY, share_count, cost),
+						this,
+						BuySharesConfirmationCallback
+					);
+				} else {
+					Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, this->window_number, static_cast<uint8_t>(share_count));
+				}
+				break;
+			}
+
+			case WID_C_SELL_SHARE: {
+				if (!Company::IsValidID(_local_company)) break;
+				const Company *c = Company::Get(this->window_number);
+				const uint owned = GetAmountOwnedBy(c, _local_company);
+				if (owned == 0) break;
+				uint share_count = IsShiftPressed() ? owned : (IsCtrlPressed() ? 1 : 5);
+				share_count = std::min<uint>(share_count, owned);
+				const uint sell_count = share_count;
+				if (owned >= COMPANY_CONTROL_SHARES && owned - sell_count < COMPANY_CONTROL_SHARES) {
+					this->pending_sell_count = static_cast<uint8_t>(sell_count);
+					ShowQuery(
+						GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_CAPTION),
+						GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_QUERY, COMPANY_CONTROL_SHARES),
+						this,
+						SellSharesConfirmationCallback
+					);
+				} else {
+					Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, this->window_number, static_cast<uint8_t>(sell_count));
+				}
+				break;
+			}
+
+			case WID_C_ACT_AS_COMPANY:
+				if (this->IsStopActingButton()) {
+					StopActingAsCompany();
+				} else {
+					StartActingAsCompany(this->window_number);
+				}
+				break;
+
 			case WID_C_COMPANY_JOIN: {
 				this->query_widget = WID_C_COMPANY_JOIN;
 				CompanyID company = this->window_number;
@@ -2330,6 +2497,22 @@ struct CompanyWindow : Window
 		}
 	}
 };
+
+static void SellSharesConfirmationCallback(Window *w, bool confirmed)
+{
+	if (!confirmed) return;
+	CompanyWindow *cw = static_cast<CompanyWindow *>(w);
+	if (!Company::IsValidID(cw->window_number) || !Company::IsValidID(_local_company)) return;
+	Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, cw->window_number, cw->pending_sell_count);
+}
+
+static void BuySharesConfirmationCallback(Window *w, bool confirmed)
+{
+	if (!confirmed) return;
+	CompanyWindow *cw = static_cast<CompanyWindow *>(w);
+	if (!Company::IsValidID(cw->window_number) || !Company::IsValidID(_local_company)) return;
+	Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, cw->window_number, cw->pending_buy_count);
+}
 
 /** Window definition for the company window. */
 static WindowDesc _company_desc(

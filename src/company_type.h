@@ -34,6 +34,9 @@ static const uint MAX_LENGTH_PRESIDENT_NAME_CHARS = 32; ///< The maximum length 
 static const uint MAX_LENGTH_COMPANY_NAME_CHARS   = 32; ///< The maximum length of a company name in characters including '\0'
 
 static const uint MAX_HISTORY_QUARTERS            = 24; ///< The maximum number of quarters kept as performance's history
+static const uint COMPANY_TOTAL_SHARES            = 100; ///< Total number of 1% shares representing 100% of a company.
+static const uint MAX_COMPANY_SHARES              = 75; ///< Number of shares available for purchase (75%).
+static const uint COMPANY_CONTROL_SHARES          = COMPANY_TOTAL_SHARES / 2 + 1; ///< Shares needed for majority control (51%).
 
 static const uint MIN_COMPETITORS_INTERVAL = 0;   ///< The minimum interval (in minutes) between competitors.
 static const uint MAX_COMPETITORS_INTERVAL = 500; ///< The maximum interval (in minutes) between competitors.

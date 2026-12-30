@@ -339,6 +339,12 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 	 * the client. This is needed as it needs to know whether "you" really
 	 * are the current local company. */
 	AutoRestoreBackup cur_company(_current_company, old_owner);
+	/* If the company we are acting as or acting from is removed, return to our own company first. */
+	if (IsActingAsOtherCompany() && (old_owner == _local_company || old_owner == GetHomeCompany())) {
+		Backup<CompanyID> cur_company2(_current_company, _local_company);
+		StopActingAsCompany();
+		cur_company2.Restore();
+	}
 	/* In all cases, make spectators of clients connected to that company */
 	if (_networking) NetworkClientsToSpectators(old_owner);
 	if (old_owner == _local_company) {
@@ -357,6 +363,15 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 	}
 
 	assert(old_owner != new_owner);
+
+	/* Transfer shares owned by the old company to the new owner, or release them. */
+	for (Company *c : Company::Iterate()) {
+		for (auto &share_owner : c->share_owners) {
+			if (share_owner == old_owner) {
+				share_owner = Company::IsValidID(new_owner) ? new_owner : INVALID_OWNER;
+			}
+		}
+	}
 
 	/* Temporarily increase the company's money, to be sure that
 	 * removing their property doesn't fail because of lack of money.
@@ -2041,6 +2056,31 @@ static void CompaniesPayTrackAccessRent()
 	}
 }
 
+/** Pay monthly dividends to companies that own shares. */
+static void CompaniesPayShareDividends()
+{
+	if (!_settings_game.economy.company_shares) return;
+	for (Company *c : Company::Iterate()) PayShareDividends(c);
+}
+
+/** Let AI companies trade shares once a month. */
+static void CompaniesAITradeShares()
+{
+	if (!_settings_game.economy.company_shares) return;
+	if (_networking && (!_network_server || !_settings_game.ai.ai_in_multiplayer)) return;
+
+	for (const Company *c : Company::Iterate()) {
+		const AIShareDecision decision = DecideAIShareTrade(c);
+		if (decision.action == AIShareAction::None) continue;
+		AutoRestoreBackup cur_company(_current_company, c->index);
+		if (decision.action == AIShareAction::Buy) {
+			Command<Commands::BuyShareInCompany>::Post(decision.target, decision.count);
+		} else {
+			Command<Commands::SellShareInCompany>::Post(decision.target, decision.count);
+		}
+	}
+}
+
 /**
  * Every economy month update of company economic data, plus economy fluctuations.
  */
@@ -2049,6 +2089,8 @@ static const IntervalTimer<TimerGameEconomy> _economy_companies_monthly({ TimerG
 	CompaniesGenStatistics();
 	CompaniesPayInterest();
 	CompaniesPayTrackAccessRent();
+	CompaniesPayShareDividends();
+	CompaniesAITradeShares();
 	HandleEconomyFluctuations();
 });
 
@@ -2093,14 +2135,18 @@ CommandCost CmdBuyCompany(DoCommandFlags flags, CompanyID target_company, bool h
 	Company *c = Company::GetIfValid(target_company);
 	if (c == nullptr) return CMD_ERROR;
 
+	/* A company controlled through shares can only be bought by its controller. */
+	const CompanyID controller = GetControllingCompany(target_company);
+	if (Company::IsValidID(controller) && controller != _current_company) return CommandCost(STR_ERROR_COMPANY_CONTROLLED_BY_OTHER);
+
 	/* If you do a hostile takeover but the company went bankrupt, buy it via bankruptcy rules. */
 	if (hostile_takeover && c->bankrupt_asked.Test(_current_company)) hostile_takeover = false;
 
 	/* Disable takeovers when not asked */
 	if (!hostile_takeover && !c->bankrupt_asked.Test(_current_company)) return CMD_ERROR;
 
-	/* Only allow hostile takeover of AI companies and when in single player */
-	if (hostile_takeover && !c->is_ai) return CMD_ERROR;
+	/* Only allow hostile takeover of AI companies or controlled companies, and only in single player */
+	if (hostile_takeover && !c->is_ai && !DoesCompanyControl(_current_company, target_company)) return CMD_ERROR;
 	if (hostile_takeover && _networking) return CMD_ERROR;
 
 	/* Disable taking over the local company in singleplayer mode */
@@ -2121,4 +2167,90 @@ CommandCost CmdBuyCompany(DoCommandFlags flags, CompanyID target_company, bool h
 		DoAcquireCompany(c, hostile_takeover);
 	}
 	return cost;
+}
+
+/**
+ * Buy up to a number of 1% shares in another company.
+ * @param flags operation to perform
+ * @param target_company company to buy the shares from
+ * @param count maximum number of shares to buy
+ * @return the cost of this operation or an error
+ */
+CommandCost CmdBuyShareInCompany(DoCommandFlags flags, CompanyID target_company, uint8_t count)
+{
+	if (!_settings_game.economy.company_shares) return CommandCost(STR_ERROR_COMPANY_SHARES_DISABLED);
+	Company *c = Company::GetIfValid(target_company);
+	if (c == nullptr || count == 0) return CMD_ERROR;
+	/* Only AI companies can buy back their own unowned shares. */
+	const bool own_buyback = target_company == _current_company;
+	if (own_buyback && !c->is_ai) return CommandCost(STR_ERROR_SHARE_BUY_OWN_COMPANY);
+
+	const uint owned = GetAmountOwnedBy(c, _current_company);
+	if (owned >= MAX_COMPANY_SHARES) return CommandCost(STR_ERROR_SHARE_LIMIT_REACHED);
+	const uint available = GetAmountOwnedBy(c, INVALID_OWNER);
+	if (available == 0) return CommandCost(STR_ERROR_NO_SHARES_AVAILABLE);
+
+	const uint buy_count = std::min(static_cast<uint>(count), available);
+	const Money total_cost = CalculateSharePrice(c) * buy_count;
+	CommandCost cost(ExpensesType::Other, total_cost);
+
+	if (flags.Test(DoCommandFlag::Execute)) {
+		uint remaining = buy_count;
+		for (auto &share_owner : c->share_owners) {
+			if (remaining == 0) break;
+			if (share_owner == INVALID_OWNER) {
+				share_owner = _current_company;
+				--remaining;
+			}
+		}
+		assert(remaining == 0);
+		/* A buyback pays from the company, so the payment does not return to it.
+		 * Remove the payment from the share capital so the share price stays the same. */
+		if (own_buyback) {
+			c->share_capital -= total_cost;
+		} else {
+			c->money += total_cost;
+			c->share_capital += total_cost;
+		}
+		SetWindowClassesDirty(WindowClass::Company);
+	}
+	return cost;
+}
+
+/**
+ * Sell up to a number of 1% shares in another company.
+ * @param flags operation to perform
+ * @param target_company company to sell the shares in
+ * @param count maximum number of shares to sell
+ * @return the income of this operation or an error
+ */
+CommandCost CmdSellShareInCompany(DoCommandFlags flags, CompanyID target_company, uint8_t count)
+{
+	if (!_settings_game.economy.company_shares) return CommandCost(STR_ERROR_COMPANY_SHARES_DISABLED);
+	Company *c = Company::GetIfValid(target_company);
+	if (c == nullptr || count == 0) return CMD_ERROR;
+	if (target_company == _current_company) return CommandCost(STR_ERROR_SHARE_SELL_OWN_COMPANY);
+
+	const uint owned = GetAmountOwnedBy(c, _current_company);
+	if (owned == 0) return CommandCost(STR_ERROR_DO_NOT_OWN_SHARES);
+
+	const uint sell_count = std::min(static_cast<uint>(count), owned);
+	const Money total_price = CalculateSharePrice(c) * sell_count;
+	if (!_settings_game.difficulty.infinite_money && c->money < total_price) return CommandCost(STR_ERROR_TARGET_COMPANY_CANNOT_AFFORD_SHARES);
+
+	if (flags.Test(DoCommandFlag::Execute)) {
+		uint remaining = sell_count;
+		for (auto &share_owner : c->share_owners) {
+			if (remaining == 0) break;
+			if (share_owner == _current_company) {
+				share_owner = INVALID_OWNER;
+				--remaining;
+			}
+		}
+		assert(remaining == 0);
+		c->money -= total_price;
+		c->share_capital -= total_price;
+		SetWindowClassesDirty(WindowClass::Company);
+	}
+	return CommandCost(ExpensesType::Other, -total_price);
 }

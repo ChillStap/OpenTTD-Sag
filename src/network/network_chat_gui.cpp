@@ -16,6 +16,7 @@
 #include "../querystring_gui.h"
 #include "../town.h"
 #include "../window_func.h"
+#include "../company_func.h"
 #include "../toolbar_gui.h"
 #include "../zoom_func.h"
 #include "../timer/timer.h"
@@ -262,7 +263,7 @@ static void SendChat(std::string_view buf, NetworkChatDestinationType type, int 
 	if (!_network_server) {
 		MyClient::SendChat(action, type, dest, buf, 0);
 	} else {
-		NetworkServerSendChat(action, type, dest, buf, ClientID::Server);
+		NetworkServerSendChat(action, type, dest, buf, ClientID::Server, 0, false, _local_company);
 	}
 }
 

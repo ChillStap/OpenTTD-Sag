@@ -1,0 +1,92 @@
+# Company shares
+
+Last updated:    2026-12-30
+
+Company shares let companies buy and sell ownership in each other. A majority owner controls the company through shares.
+
+## 1.0) Setting
+
+The setting `economy.company_shares` turns company shares on or off. It is on by default and can be changed in the Settings window under Economy.
+
+When the setting is off, companies cannot trade shares, share ownership gives no control, and acting as a controlled company stops at the next game tick. Existing share records stay in the save game but have no effect until the setting is turned on again.
+
+## 2.0) Shares and price
+
+- A company has 100 shares of 1% each.
+- At most 75 shares (75%) are available for purchase. The rest stay outside the market.
+- One company can own at most 75 shares in another company.
+- One share costs 1% of the company value minus the net cash from share trades, with a minimum price of 1. Net cash from share trades is tracked separately, so share trades do not change the share price.
+- Buying shares pays the target company. The buyer pays the price.
+- Selling shares makes the target company pay the buyer. The sale fails if the target company cannot afford the payment.
+- Shares become unowned when their owner is removed. When their owner is taken over, its shares transfer to the new owner.
+
+### 2.1) Dividends
+
+Each economy month, every company pays a dividend to the owners of its owned shares. The dividend per share is 1/100 of the share price, with a minimum of 1. Unowned shares and shares held by the company itself get no dividend. If the paying company cannot afford the total dividend, it pays nothing that month.
+
+## 3.0) Control
+
+A company controls another company when it owns at least 51 of its 100 shares (51%).
+
+A controller can:
+
+- Select "Perform actions as this company" in the company window and act as the controlled company.
+- Take over the controlled company in single-player without the usual AI-only limit.
+- Get the first offer to buy the company when it goes bankrupt.
+
+A company controlled by another company cannot be taken over by a different company. The controller must be the buyer.
+
+Losing majority ownership stops acting as the company at the next game tick. Removing the controller or the controlled company releases the affected shares and stops acting.
+
+While acting as a controlled company, the controller cannot give money to its own company and cannot take a loan.
+
+## 4.0) AI companies
+
+AI companies trade shares once per economy month when the setting is on and AI companies are active:
+
+- Buy up to 5 shares per month in another company until they own 51 shares, if they can keep a cash reserve.
+- Buy back up to 5 unowned shares of themselves when another company owns at least 25 of their shares. The buyback costs company money and does not change the share price. The shares can no longer be bought by other companies.
+- Sell up to 5 shares when their money is below zero. They keep enough shares to stay in control and skip companies that cannot pay for the buyback.
+- Do not trade shares while they are controlled by another company.
+
+AI trading runs only on the server in network games and only when AI companies are allowed in multiplayer.
+
+## 5.0) Console commands
+
+These commands are for local play and testing:
+
+| Command | Effect |
+| --- | --- |
+| `buy_shares <company-id> [count]` | Buy shares in another company. `count` defaults to 5 and must be 1 to 75. |
+| `sell_shares <company-id> [count]` | Sell shares in another company. `count` defaults to 5 and must be 1 to 75. |
+| `dump_shares` | Print unowned shares, price, share owners, and the controller for every company. |
+| `act_as <company-id> [force]` | Act as a company that you control through shares. `force` skips the control check and is a local test hook. It is available in debug builds, and in release builds only when the `OPENTTD_TEST_ACT_AS_FORCE=1` environment variable is set (used by the network tests). The server still rejects commands and chat from a client that does not control the company. |
+| `stop_acting` | Return to your own company. |
+
+Company IDs are zero-based indexes, as in the other company console commands.
+
+## 6.0) GameScript API
+
+The following methods are available in `ScriptCompany` for both AI and GameScripts:
+
+- `BuyShares(company, count)`: buy up to `count` shares in another company.
+- `SellShares(company, count)`: sell up to `count` shares in another company.
+- `GetShareCount(company, owner)`: number of shares that `owner` owns in `company`.
+- `GetUnownedShareCount(company)`: number of unowned shares in `company`.
+- `GetShareOwner(company, index)`: owner of share `index` (0 to 74), or `COMPANY_INVALID` for an unowned share.
+- `GetControllingCompany(company)`: company that controls `company`, or `COMPANY_INVALID`.
+
+Every method returns 0, `false`, or `COMPANY_INVALID` when a company is invalid. Buy and sell return `false` when the setting is off, a company is invalid, or the trade fails.
+
+## 7.0) Saves and network games
+
+Share owners are saved per company as one byte per share. The net cash from share sales is saved with the company. Saves from before the share format load with all shares unowned and no share capital.
+
+Share trades use the normal command system. On a network server the server checks that a client controls the company it acts as. Share control does not depend on the client; it is stored with the company.
+
+## 8.0) Company window
+
+- Buy and Sell buttons trade 5 shares by default. Hold Ctrl for 1 share, or Shift for the maximum number of shares (all unowned shares to buy, or all your shares to sell).
+- Buying asks for confirmation when the purchase gives control or costs more than 10% of your company money.
+- Selling asks for confirmation when it loses control.
+- A disabled button shows a tooltip that says why trading is not possible.

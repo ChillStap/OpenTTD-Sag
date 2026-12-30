@@ -364,6 +364,8 @@ enum class Commands : uint8_t {
 	RemoveSignalLong, ///< remove signals along a track (by dragging)
 
 	GiveMoney, ///< give money to another company
+	BuyShareInCompany, ///< buy up to a number of 1% shares in another company
+	SellShareInCompany, ///< sell up to a number of 1% shares in another company
 	SetTrackAccess, ///< give or revoke track access to another company
 	ChangeSetting, ///< change a setting
 	ChangeCompanySetting, ///< change a company setting

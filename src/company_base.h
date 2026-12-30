@@ -131,6 +131,13 @@ struct CompanyProperties {
 
 	CompanyMask track_access{}; ///< Companies allowed to use this company's rail track.
 	CompanyMask track_access_by{}; ///< Companies that allowed this company to use their rail track.
+
+	std::array<Owner, MAX_COMPANY_SHARES> share_owners = [] {
+		std::array<Owner, MAX_COMPANY_SHARES> owners;
+		owners.fill(INVALID_OWNER);
+		return owners;
+	}(); ///< Owner of each 1% share, or #INVALID_OWNER if unowned.
+	Money share_capital = 0; ///< Net cash from share trades; does not change the share price.
 };
 
 struct Company : CompanyProperties, CompanyPool::PoolItem<&_company_pool> {
@@ -233,6 +240,12 @@ inline bool RailOwnersShareSignalBlock(Owner a, Owner b)
 
 Money CalculateCompanyValue(const Company *c, bool including_loan = true);
 Money CalculateHostileTakeoverValue(const Company *c);
+Money CalculateSharePrice(const Company *c);
+Money CalculateShareDividend(const Company *c);
+Money PayShareDividends(Company *c);
+uint GetAmountOwnedBy(const Company *c, Owner owner);
+bool DoesCompanyControl(CompanyID owner, CompanyID target);
+CompanyID GetControllingCompany(CompanyID target);
 
 extern uint _cur_company_tick_index;
 

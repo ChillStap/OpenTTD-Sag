@@ -378,6 +378,7 @@ protected:
 	 * uint32_t  ID of the client or company (destination of the chat).
 	 * string  Message (max NETWORK_CHAT_LENGTH).
 	 * uint64_t  data (used e.g. for 'give money' actions).
+	 * uint8_t   Company identity of the sender (own company or controlled company).
 	 * @param p The packet that was just received.
 	 * @return The state the network should have.
 	 */
@@ -389,6 +390,7 @@ protected:
 	 * uint32_t  ID of the client (origin of the chat).
 	 * string  Message (max NETWORK_CHAT_LENGTH).
 	 * uint64_t  data (used e.g. for 'give money' actions).
+	 * uint8_t   Company identity of the sender.
 	 * @param p The packet that was just received.
 	 * @return The state the network should have.
 	 */
