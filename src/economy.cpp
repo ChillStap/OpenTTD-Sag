@@ -2101,7 +2101,7 @@ static void CompaniesAITradeShares()
 /**
  * Every economy month update of company economic data, plus economy fluctuations.
  */
-static const IntervalTimer<TimerGameEconomy> _economy_companies_monthly({ TimerGameEconomy::Trigger::Month, TimerGameEconomy::Priority::Company }, [](auto)
+void EconomyCompaniesMonthly()
 {
 	CompaniesGenStatistics();
 	CompaniesPayInterest();
@@ -2109,7 +2109,22 @@ static const IntervalTimer<TimerGameEconomy> _economy_companies_monthly({ TimerG
 	CompaniesPayShareDividends();
 	CompaniesAITradeShares();
 	HandleEconomyFluctuations();
+}
+
+/** Economy monthly timer for company economic data. */
+static const IntervalTimer<TimerGameEconomy> _economy_companies_monthly({ TimerGameEconomy::Trigger::Month, TimerGameEconomy::Priority::Company }, [](auto)
+{
+	EconomyCompaniesMonthly();
 });
+
+/**
+ * Get the period of the company economy monthly timer.
+ * @return The timer period.
+ */
+TimerGameEconomy::TPeriod GetEconomyCompaniesMonthlyTimerPeriod()
+{
+	return _economy_companies_monthly.period;
+}
 
 static void DoAcquireCompany(Company *c, bool hostile_takeover)
 {

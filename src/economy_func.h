@@ -18,6 +18,7 @@
 #include "settings_type.h"
 #include "source_type.h"
 #include "core/random_func.hpp"
+#include "timer/timer_game_economy.h"
 
 void ResetPriceBaseMultipliers();
 void SetPriceBaseMultiplier(Price price, int factor);
@@ -39,6 +40,8 @@ void LoadUnloadStation(Station *st);
 
 Money GetPrice(Price index, uint cost_factor, const struct GRFFile *grf_file, int shift = 0);
 
+void EconomyCompaniesMonthly();
+TimerGameEconomy::TPeriod GetEconomyCompaniesMonthlyTimerPeriod();
 void InitializeEconomy();
 void RecomputePrices();
 bool AddInflation(bool check_year = true);

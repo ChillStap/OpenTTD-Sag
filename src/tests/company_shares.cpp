@@ -17,6 +17,7 @@
 #include "../company_func.h"
 #include "../company_gui.h"
 #include "../economy_cmd.h"
+#include "../economy_func.h"
 #include "../misc_cmd.h"
 #include "../network/network_base.h"
 #include "../network/network_internal.h"
@@ -24,6 +25,7 @@
 #include "../openttd.h"
 #include "../strings_func.h"
 #include "../table/strings.h"
+#include "../timer/timer_game_economy.h"
 
 #include "../safeguards.h"
 
@@ -44,6 +46,9 @@ public:
 	bool old_give_money = _settings_game.economy.give_money;
 	GameMode old_game_mode = _game_mode;
 	uint old_tick_index = _cur_company_tick_index;
+	TimerGameEconomy::Month old_economy_month = TimerGameEconomy::month;
+	int old_economy_fluct = _economy.fluct;
+	uint8_t old_difficulty_economy = _settings_game.difficulty.economy;
 	Company *home = nullptr;
 	Company *target = nullptr;
 	Company *other = nullptr;
@@ -60,6 +65,9 @@ public:
 		_settings_game.economy.give_money = this->old_give_money;
 		_game_mode = this->old_game_mode;
 		_cur_company_tick_index = this->old_tick_index;
+		TimerGameEconomy::month = this->old_economy_month;
+		_economy.fluct = this->old_economy_fluct;
+		_settings_game.difficulty.economy = this->old_difficulty_economy;
 	}
 };
 
@@ -619,7 +627,7 @@ TEST_CASE("Company shares - AI share trades do not add share news")
 	CHECK(GetNews().size() == news_before);
 }
 
-TEST_CASE("Company shares - monthly AI trading runs on the server only with AI multiplayer on")
+TEST_CASE("Company shares - monthly economy timer runs AI trading on the server once per month")
 {
 	/* Single-player games allow AI share trading when the setting is on. */
 	CHECK(CanRunMonthlyAITradeShares(false, false, false, true));
@@ -638,12 +646,27 @@ TEST_CASE("Company shares - monthly AI trading runs on the server only with AI m
 	CompanySharesTestCleanup cleanup;
 	InitShareTest(cleanup);
 	cleanup.home->is_ai = true;
+	cleanup.target->is_ai = true;
 	cleanup.home->money = 1000000;
 	cleanup.target->money = 1000;
-	const AIShareDecision decision = DecideAIShareTrade(cleanup.home);
+	AIShareDecision decision = DecideAIShareTrade(cleanup.home);
 	CHECK(decision.action == AIShareAction::Buy);
 	CHECK(decision.target == SHARE_TEST_TARGET);
 	CHECK(decision.count == 25);
+
+	/* The company economy timer is monthly and calls AI share trading once per month. */
+	CHECK(GetEconomyCompaniesMonthlyTimerPeriod().trigger == TimerGameEconomy::Trigger::Month);
+	CHECK(GetEconomyCompaniesMonthlyTimerPeriod().priority == TimerGameEconomy::Priority::Company);
+	_game_mode = GameMode::Normal;
+	TimerGameEconomy::month = 1; // Skip the quarterly company statistics update.
+	_settings_game.difficulty.economy = 0;
+	_economy.fluct = 1; // Avoid recession news during the monthly callback.
+	EconomyCompaniesMonthly();
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == 25);
+
+	/* One monthly callback trades once, so a second month trades once more. */
+	EconomyCompaniesMonthly();
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == 50);
 }
 
 TEST_CASE("Company shares - bankruptcy offer goes to the controller first")
