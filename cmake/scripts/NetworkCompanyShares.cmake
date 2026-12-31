@@ -201,16 +201,21 @@ endfunction()
 file(REMOVE_RECURSE "${WORK_ROOT}")
 file(MAKE_DIRECTORY
     "${WORK_ROOT}/prep/game/gs"
+    "${WORK_ROOT}/prep/scripts"
+    "${WORK_ROOT}/prep_on/game/gs"
+    "${WORK_ROOT}/prep_on/scripts"
     "${WORK_ROOT}/srv/game/gs"
     "${WORK_ROOT}/srv/scripts"
     "${WORK_ROOT}/cli/scripts"
 )
 
 # Move the old fixture to the end of a month so the first scheduled event happens quickly.
+# Turn company shares off during the date move so AI companies do not buy shares before the test.
 configure_file("${FIXTURE_FILE}" "${WORK_ROOT}/prep/fixture.sav" COPYONLY)
 configure_file("${INFO_NUT}" "${WORK_ROOT}/prep/game/gs/info.nut" COPYONLY)
 configure_file("${PREPARE_NUT}" "${WORK_ROOT}/prep/game/gs/main.nut" COPYONLY)
 file(WRITE "${WORK_ROOT}/prep/openttd.cfg" "[gui]\nautosave_on_exit = true\n")
+file(WRITE "${WORK_ROOT}/prep/scripts/game_start.scr" "setting economy.company_shares 0\n")
 execute_process(COMMAND "${OPENTTD_EXECUTABLE}"
     -x -c openttd.cfg -g fixture.sav -snull -mnull -vnull:ticks=1840 -d script=1 -Q
     WORKING_DIRECTORY "${WORK_ROOT}/prep"
@@ -218,6 +223,21 @@ execute_process(COMMAND "${OPENTTD_EXECUTABLE}"
 )
 if(NOT prep_result EQUAL 0 OR NOT EXISTS "${WORK_ROOT}/prep/save/autosave/exit.sav")
     message(FATAL_ERROR "Failed to prepare network fixture\n--- output ---\n${prep_out}\n--- errors ---\n${prep_err}")
+endif()
+
+# Turn company shares back on without moving the date.
+configure_file("${WORK_ROOT}/prep/save/autosave/exit.sav" "${WORK_ROOT}/prep_on/fixture.sav" COPYONLY)
+configure_file("${INFO_NUT}" "${WORK_ROOT}/prep_on/game/gs/info.nut" COPYONLY)
+configure_file("${PREPARE_NUT}" "${WORK_ROOT}/prep_on/game/gs/main.nut" COPYONLY)
+file(WRITE "${WORK_ROOT}/prep_on/openttd.cfg" "[gui]\nautosave_on_exit = true\n")
+file(WRITE "${WORK_ROOT}/prep_on/scripts/game_start.scr" "setting economy.company_shares 1\n")
+execute_process(COMMAND "${OPENTTD_EXECUTABLE}"
+    -x -c openttd.cfg -g fixture.sav -snull -mnull -vnull:ticks=1 -d script=1 -Q
+    WORKING_DIRECTORY "${WORK_ROOT}/prep_on"
+    RESULT_VARIABLE prep_on_result OUTPUT_VARIABLE prep_on_out ERROR_VARIABLE prep_on_err
+)
+if(NOT prep_on_result EQUAL 0 OR NOT EXISTS "${WORK_ROOT}/prep_on/save/autosave/exit.sav")
+    message(FATAL_ERROR "Failed to prepare network fixture settings\n--- output ---\n${prep_on_out}\n--- errors ---\n${prep_on_err}")
 endif()
 
 find_free_port(PORT)
@@ -242,7 +262,7 @@ endif()
 write_launcher("${LAUNCH_SERVER}" "${OPENTTD_EXECUTABLE}" "${WORK_ROOT}/srv"
     "${WORK_ROOT}/srv/out.log" "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/pid"
     "-D" "127.0.0.1:${PORT}" "-x" "-c" "${WORK_ROOT}/srv/openttd.cfg"
-    "-g" "${WORK_ROOT}/prep/save/autosave/exit.sav" "-d" "script=2,desync=1,net=3" "-Q")
+    "-g" "${WORK_ROOT}/prep_on/save/autosave/exit.sav" "-d" "script=2,desync=1,net=3" "-Q")
 launch_process("${LAUNCH_SERVER}" server_launch_result)
 if(NOT server_launch_result EQUAL 0)
     kill_all()

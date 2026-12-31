@@ -399,6 +399,8 @@ TEST_CASE("Company shares - old saves default to unowned shares")
 	CHECK(properties.share_owners.size() == MAX_COMPANY_SHARES);
 	CHECK(std::ranges::all_of(properties.share_owners, [](Owner owner) { return owner == INVALID_OWNER; }));
 	CHECK(properties.share_capital == 0);
+	CHECK(properties.share_trading[0] == 0);
+	CHECK(properties.share_dividends[0] == 0);
 
 	/* New share owners survive copying and remain serialized as one byte per share. */
 	const Owner marker = SHARE_TEST_HOME;
@@ -483,21 +485,21 @@ TEST_CASE("Company shares - AI buys rivals, defends and sells")
 	AIShareDecision decision = DecideAIShareTrade(cleanup.home);
 	CHECK(decision.action == AIShareAction::Buy);
 	CHECK(decision.target == SHARE_TEST_TARGET);
-	CHECK(decision.count == 5);
+	CHECK(decision.count == 25);
 	CommandCost result = CmdBuyShareInCompany(DoCommandFlag::Execute, decision.target, decision.count);
 	REQUIRE(result.Succeeded());
-	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == 5);
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == 25);
 
-	/* A rival holding 10 shares in the AI triggers a buyback of unowned own shares. */
-	OwnShares(cleanup.home, SHARE_TEST_TARGET, COMPANY_CONTROL_SHARES / 2);
+	/* A rival holding 25 shares in the AI triggers a buyback of unowned own shares. */
+	OwnShares(cleanup.home, SHARE_TEST_TARGET, COMPANY_NEAR_CONTROL_SHARES);
 	decision = DecideAIShareTrade(cleanup.home);
 	CHECK(decision.action == AIShareAction::Buy);
 	CHECK(decision.target == SHARE_TEST_HOME);
-	CHECK(decision.count == 5);
+	CHECK(decision.count == 25);
 	result = CmdBuyShareInCompany(DoCommandFlag::Execute, decision.target, decision.count);
 	REQUIRE(result.Succeeded());
-	CHECK(GetAmountOwnedBy(cleanup.home, SHARE_TEST_HOME) == 5);
-	CHECK(GetAmountOwnedBy(cleanup.home, INVALID_OWNER) == MAX_COMPANY_SHARES - 5 - COMPANY_CONTROL_SHARES / 2);
+	CHECK(GetAmountOwnedBy(cleanup.home, SHARE_TEST_HOME) == 25);
+	CHECK(GetAmountOwnedBy(cleanup.home, INVALID_OWNER) == MAX_COMPANY_SHARES - 25 - COMPANY_NEAR_CONTROL_SHARES);
 
 	/* A controlled AI company does not trade shares. */
 	OwnShares(cleanup.home, SHARE_TEST_TARGET, COMPANY_CONTROL_SHARES);
@@ -510,7 +512,7 @@ TEST_CASE("Company shares - AI buys rivals, defends and sells")
 	decision = DecideAIShareTrade(cleanup.home);
 	CHECK(decision.action == AIShareAction::Sell);
 	CHECK(decision.target == SHARE_TEST_TARGET);
-	CHECK(decision.count == 5);
+	CHECK(decision.count == 25);
 	result = CmdSellShareInCompany(DoCommandFlag::Execute, decision.target, decision.count);
 	REQUIRE(result.Succeeded());
 	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == 0);
@@ -520,6 +522,164 @@ TEST_CASE("Company shares - AI buys rivals, defends and sells")
 	_settings_game.economy.company_shares = false;
 	decision = DecideAIShareTrade(cleanup.home);
 	CHECK(decision.action == AIShareAction::None);
+}
+
+TEST_CASE("Company shares - AI cannot control a non-AI company")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.home->is_ai = true;
+	cleanup.home->money = 1000000;
+
+	/* An AI company can buy up to 50 shares in a player company. */
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES - 2);
+	CommandCost result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 1);
+	REQUIRE(result.Succeeded());
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == COMPANY_CONTROL_SHARES - 1);
+
+	result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 1);
+	CHECK(result.Failed());
+	CHECK(result.GetErrorMessage() == STR_ERROR_AI_CANNOT_CONTROL_HUMAN_COMPANY);
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == COMPANY_CONTROL_SHARES - 1);
+	CHECK_FALSE(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_TARGET));
+
+	/* A majority of shares still gives an AI company no control of a player company. */
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES);
+	CHECK_FALSE(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_TARGET));
+	CHECK(GetControllingCompany(SHARE_TEST_TARGET) == INVALID_OWNER);
+
+	/* The AI share trade never plans to buy the controlling share. */
+	cleanup.target->share_owners.fill(INVALID_OWNER);
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES - 3);
+	const AIShareDecision decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Buy);
+	CHECK(decision.target == SHARE_TEST_TARGET);
+	CHECK(decision.count == 2);
+}
+
+TEST_CASE("Company shares - AI share trade is limited by cash")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.home->is_ai = true;
+	cleanup.home->money = 20000;
+	cleanup.target->money = 100000;
+
+	/* The price is 1000 and the reserve is 10000, so 10 shares fit. */
+	const AIShareDecision decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Buy);
+	CHECK(decision.target == SHARE_TEST_TARGET);
+	CHECK(decision.count == 10);
+}
+
+TEST_CASE("Company shares - share summary lines and plural forms")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.other = Company::CreateAtIndex(SHARE_TEST_OTHER, StringID{}, false);
+	REQUIRE(cleanup.other != nullptr);
+	cleanup.target->money = 1000;
+
+	/* The viewer owns 1 share and another company owns 2 shares. */
+	cleanup.target->share_owners[0] = SHARE_TEST_HOME;
+	cleanup.target->share_owners[1] = SHARE_TEST_OTHER;
+	cleanup.target->share_owners[2] = SHARE_TEST_OTHER;
+	std::vector<CompanyShareSummaryLine> lines = GetCompanyShareSummary(cleanup.target, SHARE_TEST_HOME);
+	REQUIRE(lines.size() == 8);
+	CHECK(lines[0].string == STR_COMPANY_VIEW_SHARES_CONTROL_STATUS);
+	CHECK(lines[0].params[0] == COMPANY_CONTROL_SHARES);
+	CHECK(lines[0].params[1] == 51);
+	CHECK(lines[1].string == STR_COMPANY_VIEW_SHARES_OWNED_ONE);
+	CHECK(lines[1].num_params == 0);
+	CHECK(lines[2].string == STR_COMPANY_VIEW_SHARES_NO_CONTROLLER);
+	CHECK(lines[3].string == STR_COMPANY_VIEW_SHARES_OTHER_OWNER);
+	CHECK(lines[3].company == SHARE_TEST_OTHER);
+	CHECK(lines[3].num_params == 2);
+	CHECK(lines[3].params[0] == SHARE_TEST_OTHER.base() + 1);
+	CHECK(lines[3].params[1] == 2);
+	CHECK(lines[4].string == STR_COMPANY_VIEW_SHARES_PRICE);
+	CHECK(lines[4].params[0] == 10);
+	CHECK(lines[5].string == STR_COMPANY_VIEW_SHARES_BUY_COST);
+	CHECK(lines[5].params[0] == 5);
+	CHECK(lines[5].params[1] == 50);
+	CHECK(lines[6].string == STR_COMPANY_VIEW_SHARES_SELL_COST_ONE);
+	CHECK(lines[6].params[0] == 10);
+	CHECK(lines[7].string == STR_COMPANY_VIEW_SHARES_UNOWNED);
+	CHECK(lines[7].params[0] == 72);
+	CHECK(lines[7].params[1] == 0);
+	CHECK(lines[7].params[2] == 72);
+
+	/* The viewer owns 2 shares and another company owns 1 share. */
+	cleanup.target->share_owners.fill(INVALID_OWNER);
+	cleanup.target->share_owners[0] = SHARE_TEST_HOME;
+	cleanup.target->share_owners[1] = SHARE_TEST_HOME;
+	cleanup.target->share_owners[2] = SHARE_TEST_OTHER;
+	lines = GetCompanyShareSummary(cleanup.target, SHARE_TEST_HOME);
+	REQUIRE(lines.size() == 8);
+	CHECK(lines[1].string == STR_COMPANY_VIEW_SHARES_OWNED);
+	CHECK(lines[1].params[0] == 2);
+	CHECK(lines[3].string == STR_COMPANY_VIEW_SHARES_OTHER_OWNER_ONE);
+	CHECK(lines[3].company == SHARE_TEST_OTHER);
+	CHECK(lines[3].num_params == 1);
+	CHECK(lines[3].params[0] == SHARE_TEST_OTHER.base() + 1);
+	CHECK(lines[6].string == STR_COMPANY_VIEW_SHARES_SELL_COST);
+	CHECK(lines[6].params[0] == 2);
+	CHECK(lines[6].params[1] == 20);
+
+	/* 1 unowned share and a cost to buy 1 share use singular strings. */
+	cleanup.target->share_owners.fill(SHARE_TEST_HOME);
+	cleanup.target->share_owners[0] = INVALID_OWNER;
+	lines = GetCompanyShareSummary(cleanup.target, SHARE_TEST_HOME);
+	REQUIRE(lines.size() == 7);
+	CHECK(lines[4].string == STR_COMPANY_VIEW_SHARES_BUY_COST_ONE);
+	CHECK(lines[4].params[0] == 10);
+	CHECK(lines[6].string == STR_COMPANY_VIEW_SHARES_UNOWNED_ONE);
+	CHECK(lines[6].num_params == 2);
+	CHECK(lines[6].params[0] == 1);
+	CHECK(lines[6].params[1] == 0);
+
+	/* A majority owner is shown as the controller. */
+	cleanup.target->share_owners.fill(INVALID_OWNER);
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES);
+	lines = GetCompanyShareSummary(cleanup.target, SHARE_TEST_OTHER);
+	REQUIRE(lines.size() == 7);
+	CHECK(lines[1].string == STR_COMPANY_VIEW_SHARES_OWNED);
+	CHECK(lines[1].params[0] == 0);
+	CHECK(lines[2].string == STR_COMPANY_VIEW_SHARES_CONTROLLED_BY);
+	CHECK(lines[2].company == SHARE_TEST_HOME);
+	CHECK(lines[2].params[0] == SHARE_TEST_HOME.base() + 1);
+	CHECK(lines[3].string == STR_COMPANY_VIEW_SHARES_OTHER_OWNER);
+	CHECK(lines[3].company == SHARE_TEST_HOME);
+	CHECK(lines[3].params[1] == COMPANY_CONTROL_SHARES);
+}
+
+TEST_CASE("Company shares - share money has its own finance lines")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.target->money = 1000;
+
+	/* Buying shares records share trading for the buyer and the target. */
+	CommandCost result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 5);
+	REQUIRE(result.Succeeded());
+	CHECK(cleanup.home->share_trading[0] == 50);
+	CHECK(cleanup.target->share_trading[0] == -50);
+
+	/* Selling shares records a negative cost for the seller and a cost for the target. */
+	result = CmdSellShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 2);
+	REQUIRE(result.Succeeded());
+	CHECK(cleanup.home->share_trading[0] == 30);
+	CHECK(cleanup.target->share_trading[0] == -30);
+
+	/* Dividends have their own finance line for the payer and the owner. */
+	const Money per_share = CalculateShareDividend(cleanup.target);
+	CHECK(per_share == 1);
+	const Money paid = PayShareDividends(cleanup.target);
+	CHECK(paid == per_share * 3);
+	CHECK(cleanup.target->share_dividends[0] == paid);
+	CHECK(cleanup.home->share_dividends[0] == -paid);
+	CHECK(cleanup.home->share_trading[0] == 30);
+	CHECK(cleanup.target->share_trading[0] == -30);
 }
 
 TEST_CASE("Company shares - trade commands do not use Shift estimate only")
@@ -559,7 +719,7 @@ TEST_CASE("Company shares - AI buyback does not change the share price")
 	InitShareTest(cleanup);
 	cleanup.home->is_ai = true;
 	cleanup.home->money = 1000;
-	OwnShares(cleanup.home, SHARE_TEST_TARGET, COMPANY_CONTROL_SHARES / 2);
+	OwnShares(cleanup.home, SHARE_TEST_TARGET, COMPANY_NEAR_CONTROL_SHARES);
 	const Money price = CalculateSharePrice(cleanup.home);
 	CHECK(price == 10);
 

@@ -138,6 +138,16 @@ struct CompanyProperties {
 		return owners;
 	}(); ///< Owner of each 1% share, or #INVALID_OWNER if unowned.
 	Money share_capital = 0; ///< Net cash from share trades; does not change the share price.
+	std::array<Money, 3> share_trading{}; ///< Net cash from share trades for the last three years. Positive is a cost.
+	std::array<Money, 3> share_dividends{}; ///< Net cash from share dividends for the last three years. Positive is a cost.
+};
+
+/** A line in the share summary of the company window. */
+struct CompanyShareSummaryLine {
+	StringID string = INVALID_STRING_ID; ///< String to draw.
+	CompanyID company = INVALID_OWNER; ///< Company shown with {COMPANY}, or #INVALID_OWNER when the line has no company.
+	std::array<int64_t, 3> params{}; ///< Numeric string parameters.
+	uint8_t num_params = 0; ///< Number of numeric parameters used.
 };
 
 struct Company : CompanyProperties, CompanyPool::PoolItem<&_company_pool> {
@@ -243,9 +253,12 @@ Money CalculateHostileTakeoverValue(const Company *c);
 Money CalculateSharePrice(const Company *c);
 Money CalculateShareDividend(const Company *c);
 Money PayShareDividends(Company *c);
+void SubtractShareMoney(Company *company, Money cost, bool dividends);
 uint GetAmountOwnedBy(const Company *c, Owner owner);
 bool DoesCompanyControl(CompanyID owner, CompanyID target);
 CompanyID GetControllingCompany(CompanyID target);
+std::vector<CompanyShareSummaryLine> GetCompanyShareSummary(const Company *c, CompanyID viewer);
+std::string GetCompanyShareSummaryLineText(const CompanyShareSummaryLine &line);
 
 extern uint _cur_company_tick_index;
 

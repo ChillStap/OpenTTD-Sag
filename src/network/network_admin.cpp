@@ -409,6 +409,7 @@ NetworkRecvStatus ServerNetworkAdminSocketHandler::SendCompanyEconomy()
 	for (const Company *company : Company::Iterate()) {
 		/* Get the income. */
 		Money income = -std::reduce(std::begin(company->yearly_expenses[0]), std::end(company->yearly_expenses[0]));
+		income -= company->share_trading[0] + company->share_dividends[0];
 
 		auto p = std::make_unique<Packet>(this, PacketAdminType::ServerCompanyEconomy);
 

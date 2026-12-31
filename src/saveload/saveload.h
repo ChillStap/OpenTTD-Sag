@@ -427,6 +427,7 @@ enum class SaveLoadVersion : uint16_t {
 
 	TrackAccess, ///< Track access leasing between companies.
 	CompanyShares, ///< Company share ownership, using #MAX_COMPANY_SHARES shares of 1% each.
+	CompanyShareFinances, ///< Yearly share trading and share dividend amounts of companies.
 
 	MaxVersion, ///< Highest possible saveload version.
 };

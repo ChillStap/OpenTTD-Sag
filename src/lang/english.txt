@@ -907,6 +907,10 @@ STR_NEWS_COMPANY_BANKRUPT_TITLE                                 :{BIG_FONT}{BLAC
 STR_NEWS_COMPANY_BANKRUPT_DESCRIPTION                           :{BIG_FONT}{BLACK}{RAW_STRING} has been closed down by creditors and all assets sold off!
 STR_NEWS_COMPANY_LAUNCH_TITLE                                   :{BIG_FONT}{BLACK}New transport company launched!
 STR_NEWS_COMPANY_LAUNCH_DESCRIPTION                             :{BIG_FONT}{BLACK}{RAW_STRING} starts construction near {TOWN}!
+STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_TITLE                       :{BIG_FONT}{BLACK}Major shareholder!
+STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_DESCRIPTION                 :{BIG_FONT}{BLACK}{RAW_STRING} now owns {NUM} shares in {RAW_STRING}, near control!
+STR_NEWS_COMPANY_SHARE_CONTROL_TITLE                            :{BIG_FONT}{BLACK}Share control!
+STR_NEWS_COMPANY_SHARE_CONTROL_DESCRIPTION                      :{BIG_FONT}{BLACK}{RAW_STRING} now owns {NUM} shares in {RAW_STRING} and controls it!
 STR_NEWS_MERGER_TAKEOVER_TITLE                                  :{BIG_FONT}{BLACK}{RAW_STRING} has been taken over by {RAW_STRING} for an undisclosed amount!
 STR_PRESIDENT_NAME_MANAGER                                      :{BLACK}{PRESIDENT_NAME}{}(Manager)
 
@@ -4064,6 +4068,8 @@ STR_FINANCES_BORROW_TOOLTIP                                     :{BLACK}Increase
 STR_FINANCES_REPAY_BUTTON                                       :{BLACK}Repay {CURRENCY_LONG}
 STR_FINANCES_REPAY_TOOLTIP                                      :{BLACK}Repay part of loan. Ctrl+Click to repay as much loan as possible
 STR_FINANCES_INFRASTRUCTURE_BUTTON                              :{BLACK}Infrastructure
+STR_FINANCES_SECTION_SHARE_DIVIDENDS                            :{GOLD}Share Dividends
+STR_FINANCES_SECTION_SHARE_TRADING                              :{GOLD}Share Trading
 
 # Company view
 STR_COMPANY_VIEW_CAPTION                                        :{WHITE}{COMPANY} {BLACK}{COMPANY_NUM}
@@ -4101,22 +4107,29 @@ STR_COMPANY_VIEW_TRACK_ACCESS_GRANT                             :{BLACK}Grant tr
 STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE                            :{BLACK}Revoke track access
 STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP                           :{BLACK}Allow or stop this company from using your rail track
 STR_COMPANY_VIEW_SHARES_TITLE                                   :{GOLD}Shares:
-STR_COMPANY_VIEW_SHARES_CONTROL_STATUS                          :{WHITE}Control needs {NUM} share{P "" s} ({NUM}.{NUM}%)
-STR_COMPANY_VIEW_SHARES_OWNED                                   :{WHITE}You own {NUM} share{P "" s}
+STR_COMPANY_VIEW_SHARES_CONTROL_STATUS                          :{WHITE}Control needs {NUM} shares ({NUM}.{NUM}%)
+STR_COMPANY_VIEW_SHARES_OWNED                                   :{WHITE}You own {NUM} shares
+STR_COMPANY_VIEW_SHARES_OWNED_ONE                               :{WHITE}You own 1 share
+STR_COMPANY_VIEW_SHARES_OTHER_OWNER                             :{WHITE}{COMPANY} (#{NUM}) owns {NUM} shares
+STR_COMPANY_VIEW_SHARES_OTHER_OWNER_ONE                         :{WHITE}{COMPANY} (#{NUM}) owns 1 share
 STR_COMPANY_VIEW_SHARES_CONTROLLED_BY                           :{WHITE}Controlled by {COMPANY} (#{NUM})
 STR_COMPANY_VIEW_SHARES_NO_CONTROLLER                           :{WHITE}Not controlled by another company
 STR_COMPANY_VIEW_SHARES_PRICE                                   :{WHITE}Price per share (1%): {CURRENCY_LONG}
-STR_COMPANY_VIEW_SHARES_BUY_COST                                :{WHITE}Cost for {NUM} share{P "" s}: {CURRENCY_LONG}
-STR_COMPANY_VIEW_SHARES_SELL_COST                               :{WHITE}Value of {NUM} share{P "" s}: {CURRENCY_LONG}
-STR_COMPANY_VIEW_SHARES_UNOWNED                                 :{WHITE}{NUM}.{NUM}% unowned ({NUM} share{P "" s})
+STR_COMPANY_VIEW_SHARES_BUY_COST                                :{WHITE}Cost for {NUM} shares: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_BUY_COST_ONE                            :{WHITE}Cost for 1 share: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_SELL_COST                               :{WHITE}Value of {NUM} shares: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_SELL_COST_ONE                           :{WHITE}Value of 1 share: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_UNOWNED                                 :{WHITE}{NUM}.{NUM}% unowned ({NUM} shares)
+STR_COMPANY_VIEW_SHARES_UNOWNED_ONE                             :{WHITE}{NUM}.{NUM}% unowned (1 share)
 STR_COMPANY_VIEW_BUY_SHARE_BUTTON                               :{BLACK}Buy shares
 STR_COMPANY_VIEW_BUY_SHARE_TOOLTIP                              :{BLACK}Buy up to 5 shares (1% each) in this company. Hold Ctrl for 1 share, Shift for the maximum
 STR_COMPANY_VIEW_SELL_SHARE_BUTTON                              :{BLACK}Sell shares
 STR_COMPANY_VIEW_SELL_SHARE_TOOLTIP                             :{BLACK}Sell up to 5 shares (1% each) in this company. Hold Ctrl for 1 share, Shift for all your shares
 STR_COMPANY_VIEW_SELL_CONTROL_CAPTION                           :Sell shares and lose control?
-STR_COMPANY_VIEW_SELL_CONTROL_QUERY                             :{YELLOW}Selling these shares will take your ownership below {NUM} share{P "" s}. Your company will lose control of this company. Continue?
+STR_COMPANY_VIEW_SELL_CONTROL_QUERY                             :{YELLOW}Selling these shares will take your ownership below {NUM} shares. Your company will lose control of this company. Continue?
 STR_COMPANY_VIEW_BUY_CONFIRM_CAPTION                            :Confirm share purchase
-STR_COMPANY_VIEW_BUY_CONFIRM_QUERY                              :{WHITE}Buying {NUM} share{P "" s} will cost {CURRENCY_LONG}. Do you want to continue?
+STR_COMPANY_VIEW_BUY_CONFIRM_QUERY                              :{WHITE}Buying {NUM} shares will cost {CURRENCY_LONG}. Do you want to continue?
+STR_COMPANY_VIEW_BUY_CONFIRM_QUERY_ONE                          :{WHITE}Buying 1 share will cost {CURRENCY_LONG}. Do you want to continue?
 STR_COMPANY_VIEW_SHARES_DISABLED_TOOLTIP                        :{BLACK}Company share trading is turned off in the settings
 STR_COMPANY_VIEW_SHARES_UNAVAILABLE_TOOLTIP                     :{BLACK}Share trading is not available for you
 STR_COMPANY_VIEW_SHARES_OWN_COMPANY_TOOLTIP                     :{BLACK}You cannot trade shares in your own company
@@ -5242,6 +5255,7 @@ STR_ERROR_NO_SHARES_AVAILABLE                                   :no shares are a
 STR_ERROR_DO_NOT_OWN_SHARES                                     :you do not own any shares in this company
 STR_ERROR_COMPANY_SHARES_DISABLED                               :company shares are turned off in the settings
 STR_ERROR_TARGET_COMPANY_CANNOT_AFFORD_SHARES                   :target company cannot afford to buy back its shares
+STR_ERROR_AI_CANNOT_CONTROL_HUMAN_COMPANY                       :AI companies cannot gain control of a player company
 STR_ERROR_COMPANY_CONTROLLED_BY_OTHER                           :company is controlled by another company
 STR_ERROR_CANNOT_GIVE_MONEY_WHILE_ACTING                        :cannot give money to your own company while acting as another company
 STR_ERROR_CANNOT_TAKE_LOAN_WHILE_ACTING                         :cannot take a loan while acting as another company

@@ -201,6 +201,8 @@ bool DoesCompanyControl(CompanyID owner, CompanyID target)
 	if (!Company::IsValidID(owner) || !Company::IsValidID(target)) return false;
 	if (owner == target) return true;
 	if (!_settings_game.economy.company_shares) return false;
+	/* AI companies may not control companies that are not AI companies. */
+	if (Company::Get(owner)->is_ai && !Company::Get(target)->is_ai) return false;
 	return GetAmountOwnedBy(Company::Get(target), owner) >= COMPANY_CONTROL_SHARES;
 }
 
@@ -227,6 +229,135 @@ Money CalculateShareDividend(const Company *c)
 }
 
 /**
+ * Subtract money from a company for share trading or share dividends and
+ * record it for the finances window.
+ * @param company Company that pays or receives money.
+ * @param cost Amount to subtract; a negative amount adds money.
+ * @param dividends \c true to record share dividends, \c false for share trading.
+ */
+void SubtractShareMoney(Company *company, Money cost, bool dividends)
+{
+	if (company == nullptr || cost == 0) return;
+	company->money -= cost;
+	if (dividends) {
+		company->share_dividends[0] += cost;
+	} else {
+		company->share_trading[0] += cost;
+	}
+	InvalidateCompanyWindows(company);
+}
+
+/** Add a line to the company share summary. */
+static void AddShareSummaryLine(std::vector<CompanyShareSummaryLine> &lines, StringID string, CompanyID company = INVALID_OWNER, std::initializer_list<int64_t> params = {})
+{
+	CompanyShareSummaryLine line;
+	line.string = string;
+	line.company = company;
+	line.num_params = static_cast<uint8_t>(std::min<size_t>(params.size(), line.params.size()));
+	std::copy_n(params.begin(), line.num_params, line.params.begin());
+	lines.push_back(line);
+}
+
+/**
+ * Build the text lines for the share summary of the company window.
+ * The lines show the control threshold, your shares, the controller, the
+ * other share owners, the share price, the next trade costs and the
+ * unowned shares. Singular and plural strings are picked here.
+ * @param c Company whose shares to summarise.
+ * @param viewer Company that views the company window.
+ * @return The lines to draw, from top to bottom.
+ */
+std::vector<CompanyShareSummaryLine> GetCompanyShareSummary(const Company *c, CompanyID viewer)
+{
+	std::vector<CompanyShareSummaryLine> lines;
+	if (c == nullptr) return lines;
+
+	const uint control_tenths = COMPANY_CONTROL_SHARES * 1000 / COMPANY_TOTAL_SHARES;
+	AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_CONTROL_STATUS, INVALID_OWNER, {COMPANY_CONTROL_SHARES, control_tenths / 10, control_tenths % 10});
+
+	const bool valid_viewer = Company::IsValidID(viewer);
+	const uint owned = valid_viewer ? GetAmountOwnedBy(c, viewer) : 0;
+	if (owned == 1) {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OWNED_ONE);
+	} else {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OWNED, INVALID_OWNER, {owned});
+	}
+
+	const CompanyID controller = GetControllingCompany(c->index);
+	if (controller != INVALID_OWNER) {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_CONTROLLED_BY, controller, {controller.base() + 1});
+	} else {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_NO_CONTROLLER);
+	}
+
+	/* Show the other share owners, with the largest owner first. */
+	std::vector<std::pair<uint, CompanyID>> other_owners;
+	for (const Company *owner : Company::Iterate()) {
+		if (owner->index == viewer) continue;
+		const uint count = GetAmountOwnedBy(c, owner->index);
+		if (count != 0) other_owners.emplace_back(count, owner->index);
+	}
+	std::ranges::sort(other_owners, [](const auto &a, const auto &b) {
+		if (a.first != b.first) return a.first > b.first;
+		return a.second < b.second;
+	});
+	for (const auto &[count, owner] : other_owners) {
+		if (count == 1) {
+			AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OTHER_OWNER_ONE, owner, {owner.base() + 1});
+		} else {
+			AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OTHER_OWNER, owner, {owner.base() + 1, count});
+		}
+	}
+
+	const Money price = CalculateSharePrice(c);
+	AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_PRICE, INVALID_OWNER, {price.base()});
+
+	const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
+	if (valid_viewer && viewer != c->index && _settings_game.economy.company_shares) {
+		if (unowned > 0) {
+			const uint buy_count = std::min<uint>(5, unowned);
+			const Money cost = price * buy_count;
+			if (buy_count == 1) {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_BUY_COST_ONE, INVALID_OWNER, {cost.base()});
+			} else {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_BUY_COST, INVALID_OWNER, {buy_count, cost.base()});
+			}
+		}
+		if (owned > 0) {
+			const uint sell_count = std::min<uint>(5, owned);
+			const Money cost = price * sell_count;
+			if (sell_count == 1) {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_SELL_COST_ONE, INVALID_OWNER, {cost.base()});
+			} else {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_SELL_COST, INVALID_OWNER, {sell_count, cost.base()});
+			}
+		}
+	}
+
+	const uint tenths = unowned * 1000 / COMPANY_TOTAL_SHARES;
+	if (unowned == 1) {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_UNOWNED_ONE, INVALID_OWNER, {tenths / 10, tenths % 10});
+	} else {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_UNOWNED, INVALID_OWNER, {tenths / 10, tenths % 10, unowned});
+	}
+	return lines;
+}
+
+/**
+ * Format a company share summary line as text.
+ * @param line Line to format.
+ * @return The formatted text.
+ */
+std::string GetCompanyShareSummaryLineText(const CompanyShareSummaryLine &line)
+{
+	std::array<StringParameter, 4> params;
+	size_t count = 0;
+	if (line.company != INVALID_OWNER) params[count++] = line.company;
+	for (uint i = 0; i < line.num_params; i++) params[count++] = static_cast<uint64_t>(line.params[i]);
+	return GetStringWithArgs(line.string, std::span<StringParameter>(params.data(), count));
+}
+
+/**
  * Pay one month of dividends on the owned shares in a company.
  * Unowned shares and shares held by the company itself get no dividend.
  * @param c Company paying the dividend.
@@ -243,12 +374,12 @@ Money PayShareDividends(Company *c)
 	}
 	if (total == 0 || c->money < total) return 0;
 
-	SubtractMoneyFromCompany(c->index, CommandCost(ExpensesType::Other, total));
-	for (const Company *owner : Company::Iterate()) {
+	SubtractShareMoney(c, total, true);
+	for (Company *owner : Company::Iterate()) {
 		if (owner->index == c->index) continue;
 		const uint count = GetAmountOwnedBy(c, owner->index);
 		if (count == 0) continue;
-		SubtractMoneyFromCompany(owner->index, CommandCost(ExpensesType::Other, -per_share * count));
+		SubtractShareMoney(owner, -per_share * count, true);
 	}
 	SetWindowClassesDirty(WindowClass::Company);
 	return total;
@@ -268,12 +399,34 @@ CompanyID GetControllingCompany(CompanyID target)
 	return INVALID_OWNER;
 }
 
+/** Number of shares an AI company may trade per economy month. */
+static constexpr uint AI_SHARE_TRADES_PER_MONTH = 25;
+
+/**
+ * Limit a share count by the money a company can spend. The company keeps
+ * the given reserve.
+ * @param money Money the company has.
+ * @param price Price of one share.
+ * @param reserve Money to keep.
+ * @param wanted Number of shares to buy.
+ * @return The number of shares the company can pay for.
+ */
+static uint LimitSharesByMoney(Money money, Money price, Money reserve, uint wanted)
+{
+	if (price <= 0) return wanted;
+	const Money spare = money - reserve;
+	if (spare < price) return 0;
+	return static_cast<uint>(std::min<Money>(spare / price, Money(wanted)).base());
+}
+
 /**
  * Pick a share trade for an AI company.
  * AI companies buy shares in another company until they control it, buy back
  * their own unowned shares when another company gets close to control, and
- * sell share holdings when they are in debt. A company already controlled by
- * another company does not trade shares.
+ * sell share holdings when they are in debt. They trade up to
+ * #AI_SHARE_TRADES_PER_MONTH shares per month. AI companies cannot gain
+ * control of companies that are not AI companies. A company already controlled
+ * by another company does not trade shares.
  * @param c The AI company to pick a trade for.
  * @return The share trade to execute, or an action of None.
  */
@@ -291,11 +444,14 @@ AIShareDecision DecideAIShareTrade(const Company *c)
 			if (owned == 0) continue;
 			const uint sellable = DoesCompanyControl(c->index, target->index) ? owned - std::min(owned, COMPANY_CONTROL_SHARES) : owned;
 			if (sellable == 0) continue;
-			const uint8_t count = static_cast<uint8_t>(std::min<uint>(5, sellable));
-			if (!_settings_game.difficulty.infinite_money && target->money < CalculateSharePrice(target) * count) continue;
+			uint count = std::min<uint>(AI_SHARE_TRADES_PER_MONTH, sellable);
+			if (!_settings_game.difficulty.infinite_money) {
+				count = LimitSharesByMoney(target->money, CalculateSharePrice(target), 0, count);
+			}
+			if (count == 0) continue;
 			decision.action = AIShareAction::Sell;
 			decision.target = target->index;
-			decision.count = count;
+			decision.count = static_cast<uint8_t>(count);
 			return decision;
 		}
 	}
@@ -307,17 +463,17 @@ AIShareDecision DecideAIShareTrade(const Company *c)
 	if (unowned > 0) {
 		bool threatened = false;
 		for (const Company *other : Company::Iterate()) {
-			if (other->index != c->index && GetAmountOwnedBy(c, other->index) >= COMPANY_CONTROL_SHARES / 2) {
+			if (other->index != c->index && GetAmountOwnedBy(c, other->index) >= COMPANY_NEAR_CONTROL_SHARES) {
 				threatened = true;
 				break;
 			}
 		}
 		if (threatened) {
-			const uint8_t count = static_cast<uint8_t>(std::min<uint>(5, unowned));
-			if (c->money >= CalculateSharePrice(c) * count + reserve) {
+			const uint count = LimitSharesByMoney(c->money, CalculateSharePrice(c), reserve, std::min<uint>(AI_SHARE_TRADES_PER_MONTH, unowned));
+			if (count > 0) {
 				decision.action = AIShareAction::Buy;
 				decision.target = c->index;
-				decision.count = count;
+				decision.count = static_cast<uint8_t>(count);
 				return decision;
 			}
 		}
@@ -333,10 +489,12 @@ AIShareDecision DecideAIShareTrade(const Company *c)
 		const uint available = GetAmountOwnedBy(target, INVALID_OWNER);
 		if (available == 0) continue;
 		const uint owned = GetAmountOwnedBy(target, c->index);
-		if (owned >= COMPANY_CONTROL_SHARES) continue;
-		const uint count = std::min<uint>(5, std::min<uint>(available, COMPANY_CONTROL_SHARES - owned));
+		/* AI companies may not gain control of companies that are not AI companies. */
+		const uint limit = target->is_ai ? COMPANY_CONTROL_SHARES : COMPANY_CONTROL_SHARES - 1;
+		if (owned >= limit) continue;
 		const Money price = CalculateSharePrice(target);
-		if (c->money < price * count + reserve) continue;
+		const uint count = LimitSharesByMoney(c->money, price, reserve, std::min<uint>(AI_SHARE_TRADES_PER_MONTH, std::min<uint>(available, limit - owned)));
+		if (count == 0) continue;
 		if (best == nullptr || owned > best_owned || (owned == best_owned && price < best_price)) {
 			best = target;
 			best_owned = owned;
@@ -1115,6 +1273,10 @@ static const IntervalTimer<TimerGameEconomy> _economy_companies_yearly({TimerGam
 		/* Move expenses to previous years. */
 		std::rotate(std::rbegin(c->yearly_expenses), std::rbegin(c->yearly_expenses) + 1, std::rend(c->yearly_expenses));
 		c->yearly_expenses[0].fill(0);
+		std::rotate(std::rbegin(c->share_trading), std::rbegin(c->share_trading) + 1, std::rend(c->share_trading));
+		c->share_trading[0] = 0;
+		std::rotate(std::rbegin(c->share_dividends), std::rbegin(c->share_dividends) + 1, std::rend(c->share_dividends));
+		c->share_dividends[0] = 0;
 		InvalidateWindowData(WindowClass::Finances, c->index);
 	}
 

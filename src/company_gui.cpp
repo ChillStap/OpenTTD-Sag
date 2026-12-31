@@ -57,37 +57,53 @@
 static void DoSelectCompanyManagerFace(Window *parent);
 static void ShowCompanyInfrastructure(CompanyID company);
 
+/** Source of the amount in a finances window row. */
+enum class FinanceRowSource : uint8_t {
+	Expenses,      ///< Value from yearly_expenses.
+	ShareTrading,  ///< Net cash from buying and selling shares.
+	ShareDividends ///< Net cash from share dividends.
+};
+
+/** One row in the finances window. */
+struct FinanceRow {
+	StringID title; ///< Row title.
+	FinanceRowSource source; ///< Where the row amount comes from.
+	ExpensesType expense = ExpensesType::Invalid; ///< Expense type for #FinanceRowSource::Expenses.
+};
+
 /** List of revenues. */
-static const std::initializer_list<ExpensesType> _expenses_list_revenue = {
-	ExpensesType::TrainRevenue,
-	ExpensesType::RoadVehRevenue,
-	ExpensesType::AircraftRevenue,
-	ExpensesType::ShipRevenue,
+static const std::initializer_list<FinanceRow> _expenses_list_revenue = {
+	{STR_FINANCES_SECTION_TRAIN_REVENUE, FinanceRowSource::Expenses, ExpensesType::TrainRevenue},
+	{STR_FINANCES_SECTION_ROAD_VEHICLE_REVENUE, FinanceRowSource::Expenses, ExpensesType::RoadVehRevenue},
+	{STR_FINANCES_SECTION_AIRCRAFT_REVENUE, FinanceRowSource::Expenses, ExpensesType::AircraftRevenue},
+	{STR_FINANCES_SECTION_SHIP_REVENUE, FinanceRowSource::Expenses, ExpensesType::ShipRevenue},
+	{STR_FINANCES_SECTION_SHARE_DIVIDENDS, FinanceRowSource::ShareDividends},
 };
 
 /** List of operating expenses. */
-static const std::initializer_list<ExpensesType> _expenses_list_operating_costs = {
-	ExpensesType::TrainRun,
-	ExpensesType::RoadVehRun,
-	ExpensesType::AircraftRun,
-	ExpensesType::ShipRun,
-	ExpensesType::Property,
-	ExpensesType::LoanInterest,
+static const std::initializer_list<FinanceRow> _expenses_list_operating_costs = {
+	{STR_FINANCES_SECTION_TRAIN_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::TrainRun},
+	{STR_FINANCES_SECTION_ROAD_VEHICLE_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::RoadVehRun},
+	{STR_FINANCES_SECTION_AIRCRAFT_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::AircraftRun},
+	{STR_FINANCES_SECTION_SHIP_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::ShipRun},
+	{STR_FINANCES_SECTION_INFRASTRUCTURE, FinanceRowSource::Expenses, ExpensesType::Property},
+	{STR_FINANCES_SECTION_LOAN_INTEREST, FinanceRowSource::Expenses, ExpensesType::LoanInterest},
 };
 
 /** List of capital expenses. */
-static const std::initializer_list<ExpensesType> _expenses_list_capital_costs = {
-	ExpensesType::Construction,
-	ExpensesType::NewVehicles,
-	ExpensesType::Other,
+static const std::initializer_list<FinanceRow> _expenses_list_capital_costs = {
+	{STR_FINANCES_SECTION_CONSTRUCTION, FinanceRowSource::Expenses, ExpensesType::Construction},
+	{STR_FINANCES_SECTION_NEW_VEHICLES, FinanceRowSource::Expenses, ExpensesType::NewVehicles},
+	{STR_FINANCES_SECTION_SHARE_TRADING, FinanceRowSource::ShareTrading},
+	{STR_FINANCES_SECTION_OTHER, FinanceRowSource::Expenses, ExpensesType::Other},
 };
 
 /** Expense list container. */
 struct ExpensesList {
 	const StringID title; ///< StringID of list title.
-	const std::initializer_list<ExpensesType> &items; ///< List of expenses types.
+	const std::initializer_list<FinanceRow> &items; ///< List of finance rows.
 
-	ExpensesList(StringID title, const std::initializer_list<ExpensesType> &list) : title(title), items(list)
+	ExpensesList(StringID title, const std::initializer_list<FinanceRow> &list) : title(title), items(list)
 	{
 	}
 
@@ -104,8 +120,8 @@ struct ExpensesList {
 	uint GetListWidth() const
 	{
 		uint width = 0;
-		for (const ExpensesType &et : this->items) {
-			width = std::max(width, GetStringBoundingBox(STR_FINANCES_SECTION_CONSTRUCTION + to_underlying(et)).width);
+		for (const FinanceRow &row : this->items) {
+			width = std::max(width, GetStringBoundingBox(row.title).width);
 		}
 		return width;
 	}
@@ -169,8 +185,8 @@ static void DrawCategory(const Rect &r, int start_y, const ExpensesList &list)
 
 	tr.top = start_y;
 
-	for (const ExpensesType &et : list.items) {
-		DrawString(tr, STR_FINANCES_SECTION_CONSTRUCTION + to_underlying(et));
+	for (const FinanceRow &row : list.items) {
+		DrawString(tr, row.title);
 		tr.top += GetCharacterHeight(FontSize::Normal);
 	}
 }
@@ -237,16 +253,22 @@ static void DrawPrice(Money amount, int left, int right, int top, TextColour col
  * @param r The bounding box to draw in.
  * @param start_y The top to start drawing from.
  * @param list The list of expenses to draw.
- * @param tbl The actual expenses.
+ * @param c Company whose amounts to draw.
+ * @param year_index Index of the year in the company finance arrays.
  * @return The income sum of the category.
  */
-static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &list, const Expenses &tbl)
+static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &list, const Company *c, uint year_index)
 {
 	int y = start_y;
 	Money sum = 0;
 
-	for (const ExpensesType &et : list.items) {
-		Money cost = tbl[et];
+	for (const FinanceRow &row : list.items) {
+		Money cost = 0;
+		switch (row.source) {
+			case FinanceRowSource::Expenses: cost = c->yearly_expenses[year_index][row.expense]; break;
+			case FinanceRowSource::ShareTrading: cost = c->share_trading[year_index]; break;
+			case FinanceRowSource::ShareDividends: cost = c->share_dividends[year_index]; break;
+		}
 		sum += cost;
 		if (cost != 0) DrawPrice(cost, r.left, r.right, y, TextColour::Black);
 		y += GetCharacterHeight(FontSize::Normal);
@@ -264,15 +286,16 @@ static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &li
 
 /**
  * Draw a column with prices.
- * @param r    Available space for drawing.
- * @param year Year being drawn.
- * @param tbl  Reference to table of amounts for \a year.
+ * @param r          Available space for drawing.
+ * @param year       Year being drawn.
+ * @param c          Company whose amounts to draw.
+ * @param year_index Index of the year in the company finance arrays.
  * @note The environment must provide padding at the left and right of \a r.
  */
-static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Expenses &tbl)
+static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Company *c, uint year_index)
 {
 	int y = r.top;
-	Money sum;
+	Money sum = 0;
 
 	/* Year header */
 	DrawString(r.left, r.right, y, GetString(STR_FINANCES_YEAR, year), TextColour::FromString, AlignmentH::ForceRight, true);
@@ -281,7 +304,7 @@ static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Exp
 	/* Categories */
 	for (const ExpensesList &list : _expenses_list_types) {
 		y += GetCharacterHeight(FontSize::Normal);
-		sum += DrawYearCategory(r, y, list, tbl);
+		sum += DrawYearCategory(r, y, list, c, year_index);
 		/* Expense list + expense category title + expense category total + blockspace after category */
 		y += list.GetHeight() + WidgetDimensions::scaled.vsep_normal + GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.vsep_wide;
 	}
@@ -441,8 +464,8 @@ struct CompanyFinancesWindow : Window {
 				if (period < this->first_visible) break;
 
 				const Company *c = Company::Get(this->window_number);
-				const auto &expenses = c->yearly_expenses[NUM_PERIODS - period - 1];
-				DrawYearColumn(r, TimerGameEconomy::year - (NUM_PERIODS - period - 1), expenses);
+				const uint year_index = NUM_PERIODS - period - 1;
+				DrawYearColumn(r, TimerGameEconomy::year - year_index, c, year_index);
 				break;
 			}
 
@@ -529,9 +552,11 @@ struct CompanyFinancesWindow : Window {
 	{
 		for (uint period = 0; period < this->first_visible; ++period) {
 			const Company *c = Company::Get(this->window_number);
-			const Expenses &expenses = c->yearly_expenses[NUM_PERIODS - period - 1];
-			/* Show expenses column if it has any non-zero value in it. */
-			if (std::ranges::any_of(expenses, [](const Money &value) { return value != 0; })) {
+			const uint year_index = NUM_PERIODS - period - 1;
+			const Expenses &expenses = c->yearly_expenses[year_index];
+			/* Show the column if it has any non-zero finance amount. */
+			if (c->share_trading[year_index] != 0 || c->share_dividends[year_index] != 0 ||
+					std::ranges::any_of(expenses, [](const Money &value) { return value != 0; })) {
 				this->first_visible = period;
 				break;
 			}
@@ -1943,6 +1968,7 @@ static constexpr VehicleTypeIndexArray<const StringID> _company_view_vehicle_cou
 
 static void SellSharesConfirmationCallback(Window *w, bool confirmed);
 static void BuySharesConfirmationCallback(Window *w, bool confirmed);
+static EncodedString GetBuySharesConfirmationQuery(uint share_count, Money cost);
 
 /**
  * Window with general information about a company
@@ -1955,6 +1981,8 @@ struct CompanyWindow : Window
 	CompanyWidgets query_widget{};
 	uint8_t pending_sell_count = 5; ///< Number of shares to sell after confirmation.
 	uint8_t pending_buy_count = 5; ///< Number of shares to buy after confirmation.
+	Money pending_buy_cost = 0; ///< Cost shown in the buy confirmation.
+	uint8_t share_summary_lines = 0; ///< Number of lines drawn in the share summary.
 
 	/** Display planes in the company window. */
 	enum CompanyWindowPlanes : uint8_t {
@@ -1972,6 +2000,29 @@ struct CompanyWindow : Window
 		this->InitNested(window_number);
 		this->owner = this->window_number;
 		this->OnInvalidateData();
+	}
+
+	void ShowBuySharesConfirmation(uint share_count, Money cost)
+	{
+		this->pending_buy_count = static_cast<uint8_t>(share_count);
+		this->pending_buy_cost = cost;
+		ShowQuery(
+			GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_CAPTION),
+			GetBuySharesConfirmationQuery(share_count, cost),
+			this,
+			BuySharesConfirmationCallback
+		);
+	}
+
+	void ShowSellControlConfirmation(uint share_count)
+	{
+		this->pending_sell_count = static_cast<uint8_t>(share_count);
+		ShowQuery(
+			GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_CAPTION),
+			GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_QUERY, COMPANY_CONTROL_SHARES),
+			this,
+			SellSharesConfirmationCallback
+		);
 	}
 
 	void OnPaint() override
@@ -2016,6 +2067,13 @@ struct CompanyWindow : Window
 				this->GetWidget<NWidgetCore>(WID_C_ACT_AS_COMPANY)->SetStringTip(
 					show_stop_actions ? STR_COMPANY_VIEW_STOP_ACTIONS : STR_COMPANY_VIEW_PERFORM_ACTIONS,
 					show_stop_actions ? STR_COMPANY_VIEW_STOP_ACTIONS_TOOLTIP : STR_COMPANY_VIEW_PERFORM_ACTIONS_TOOLTIP);
+			}
+
+			/* Resize the share summary when the number of lines changes. */
+			const uint share_lines = static_cast<uint>(GetCompanyShareSummary(c, _local_company).size());
+			if (this->share_summary_lines != share_lines) {
+				this->share_summary_lines = static_cast<uint8_t>(share_lines);
+				reinit = true;
 			}
 
 			const bool valid_actor = Company::IsValidID(_local_company);
@@ -2095,16 +2153,17 @@ struct CompanyWindow : Window
 			}
 
 			case WID_C_DESC_SHARES: {
-				const uint control_tenths = COMPANY_CONTROL_SHARES * 1000 / COMPANY_TOTAL_SHARES;
-				size.width = GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_CONTROL_STATUS, COMPANY_CONTROL_SHARES, control_tenths / 10, control_tenths % 10)).width;
-				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_OWNED, MAX_COMPANY_SHARES)).width);
-				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_CONTROLLED_BY, CompanyID::Begin(), 1)).width);
-				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_SHARES_NO_CONTROLLER).width);
-				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_PRICE, INT64_MAX)).width);
-				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_BUY_COST, 5, INT64_MAX)).width);
-				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_SELL_COST, 5, INT64_MAX)).width);
-				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_COMPANY_VIEW_SHARES_UNOWNED, 100, 0, MAX_COMPANY_SHARES)).width);
-				size.width += padding.width;
+				const Company *c = Company::GetIfValid(this->window_number);
+				const std::vector<CompanyShareSummaryLine> lines = GetCompanyShareSummary(c, _local_company);
+				if (!lines.empty()) {
+					size.width = 0;
+					size.height = 0;
+					for (const CompanyShareSummaryLine &line : lines) {
+						size.width = std::max(size.width, GetStringBoundingBox(GetCompanyShareSummaryLineText(line)).width);
+						size.height += GetCharacterHeight(FontSize::Normal);
+					}
+					size.width += padding.width;
+				}
 				break;
 			}
 
@@ -2223,37 +2282,10 @@ struct CompanyWindow : Window
 			case WID_C_DESC_SHARES: {
 				int y = r.top;
 				const int line_height = GetCharacterHeight(FontSize::Normal);
-				const uint owned = Company::IsValidID(_local_company) ? GetAmountOwnedBy(c, _local_company) : 0;
-				const uint control_tenths = COMPANY_CONTROL_SHARES * 1000 / COMPANY_TOTAL_SHARES;
-				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_CONTROL_STATUS, COMPANY_CONTROL_SHARES, control_tenths / 10, control_tenths % 10));
-				y += line_height;
-				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_OWNED, owned));
-				y += line_height;
-
-				const CompanyID controller = GetControllingCompany(c->index);
-				DrawString(r.left, r.right, y, controller != INVALID_OWNER ? GetString(STR_COMPANY_VIEW_SHARES_CONTROLLED_BY, controller, controller.base() + 1) : GetString(STR_COMPANY_VIEW_SHARES_NO_CONTROLLER));
-				y += line_height;
-
-				const Money price = CalculateSharePrice(c);
-				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_PRICE, price));
-				y += line_height;
-
-				const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
-				if (Company::IsValidID(_local_company) && _local_company != c->index && _settings_game.economy.company_shares) {
-					if (unowned > 0) {
-						const uint buy_count = std::min<uint>(5, unowned);
-						DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_BUY_COST, buy_count, price * buy_count));
-						y += line_height;
-					}
-					if (owned > 0) {
-						const uint sell_count = std::min<uint>(5, owned);
-						DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_SELL_COST, sell_count, price * sell_count));
-						y += line_height;
-					}
+				for (const CompanyShareSummaryLine &line : GetCompanyShareSummary(c, _local_company)) {
+					DrawString(r.left, r.right, y, GetCompanyShareSummaryLineText(line));
+					y += line_height;
 				}
-
-				const uint tenths = unowned * 1000 / COMPANY_TOTAL_SHARES;
-				DrawString(r.left, r.right, y, GetString(STR_COMPANY_VIEW_SHARES_UNOWNED, tenths / 10, tenths % 10, unowned));
 				break;
 			}
 		}
@@ -2380,13 +2412,7 @@ struct CompanyWindow : Window
 				const bool gives_control = !DoesCompanyControl(_local_company, c->index) && owned + share_count >= COMPANY_CONTROL_SHARES;
 				const Money money = Company::Get(_local_company)->money;
 				if (gives_control || cost > money / 10) {
-					this->pending_buy_count = static_cast<uint8_t>(share_count);
-					ShowQuery(
-						GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_CAPTION),
-						GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_QUERY, share_count, cost),
-						this,
-						BuySharesConfirmationCallback
-					);
+					this->ShowBuySharesConfirmation(share_count, cost);
 				} else {
 					Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, this->window_number, static_cast<uint8_t>(share_count));
 				}
@@ -2400,17 +2426,10 @@ struct CompanyWindow : Window
 				if (owned == 0) break;
 				uint share_count = IsShiftPressed() ? owned : (IsCtrlPressed() ? 1 : 5);
 				share_count = std::min<uint>(share_count, owned);
-				const uint sell_count = share_count;
-				if (owned >= COMPANY_CONTROL_SHARES && owned - sell_count < COMPANY_CONTROL_SHARES) {
-					this->pending_sell_count = static_cast<uint8_t>(sell_count);
-					ShowQuery(
-						GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_CAPTION),
-						GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_QUERY, COMPANY_CONTROL_SHARES),
-						this,
-						SellSharesConfirmationCallback
-					);
+				if (owned >= COMPANY_CONTROL_SHARES && owned - share_count < COMPANY_CONTROL_SHARES) {
+					this->ShowSellControlConfirmation(share_count);
 				} else {
-					Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, this->window_number, static_cast<uint8_t>(sell_count));
+					Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, this->window_number, static_cast<uint8_t>(share_count));
 				}
 				break;
 			}
@@ -2503,7 +2522,32 @@ static void SellSharesConfirmationCallback(Window *w, bool confirmed)
 	if (!confirmed) return;
 	CompanyWindow *cw = static_cast<CompanyWindow *>(w);
 	if (!Company::IsValidID(cw->window_number) || !Company::IsValidID(_local_company)) return;
+
+	/* Shares may have changed since the question was shown. */
+	const Company *c = Company::Get(cw->window_number);
+	const uint owned = GetAmountOwnedBy(c, _local_company);
+	const uint sell_count = std::min<uint>(cw->pending_sell_count, owned);
+	if (sell_count == 0) return;
+	if (sell_count != cw->pending_sell_count) {
+		cw->pending_sell_count = static_cast<uint8_t>(sell_count);
+		if (owned >= COMPANY_CONTROL_SHARES && owned - sell_count < COMPANY_CONTROL_SHARES) {
+			cw->ShowSellControlConfirmation(sell_count);
+			return;
+		}
+	}
 	Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, cw->window_number, cw->pending_sell_count);
+}
+
+/**
+ * Build the question text for a share purchase confirmation.
+ * @param share_count Number of shares to buy.
+ * @param cost Total cost of the shares.
+ * @return The encoded question text.
+ */
+static EncodedString GetBuySharesConfirmationQuery(uint share_count, Money cost)
+{
+	if (share_count == 1) return GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_QUERY_ONE, cost);
+	return GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_QUERY, share_count, cost);
 }
 
 static void BuySharesConfirmationCallback(Window *w, bool confirmed)
@@ -2511,6 +2555,17 @@ static void BuySharesConfirmationCallback(Window *w, bool confirmed)
 	if (!confirmed) return;
 	CompanyWindow *cw = static_cast<CompanyWindow *>(w);
 	if (!Company::IsValidID(cw->window_number) || !Company::IsValidID(_local_company)) return;
+
+	/* Re-check the shares and the price before the trade. */
+	const Company *c = Company::Get(cw->window_number);
+	const uint available = GetAmountOwnedBy(c, INVALID_OWNER);
+	const uint share_count = std::min<uint>(cw->pending_buy_count, available);
+	if (share_count == 0) return;
+	const Money cost = CalculateSharePrice(c) * share_count;
+	if (share_count != cw->pending_buy_count || cost != cw->pending_buy_cost) {
+		cw->ShowBuySharesConfirmation(share_count, cost);
+		return;
+	}
 	Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, cw->window_number, cw->pending_buy_count);
 }
 

@@ -57,6 +57,7 @@
 #include "company_cmd.h"
 #include "economy_cmd.h"
 #include "vehicle_cmd.h"
+#include "openttd.h"
 #include "script/api/script_event_types.hpp"
 #include "timer/timer.h"
 #include "timer/timer_game_calendar.h"
@@ -2170,6 +2171,46 @@ CommandCost CmdBuyCompany(DoCommandFlags flags, CompanyID target_company, bool h
 }
 
 /**
+ * Report a share purchase that makes a company a major shareholder or gives
+ * it control of another company.
+ * @param target Company whose shares were bought.
+ * @param buyer Company that bought the shares.
+ * @param owned Shares the buyer owns in the target after the purchase.
+ */
+static void AddShareControlNews(const Company *target, const Company *buyer, uint owned)
+{
+	if (_game_mode == GameMode::Menu) return;
+
+	StringID title;
+	StringID description;
+	if (owned >= COMPANY_CONTROL_SHARES) {
+		title = STR_NEWS_COMPANY_SHARE_CONTROL_TITLE;
+		description = STR_NEWS_COMPANY_SHARE_CONTROL_DESCRIPTION;
+	} else if (owned >= COMPANY_NEAR_CONTROL_SHARES) {
+		title = STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_TITLE;
+		description = STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_DESCRIPTION;
+	} else {
+		return;
+	}
+
+	auto cni = std::make_unique<CompanyNewsInformation>(title, target, buyer);
+	EncodedString headline = GetEncodedString(description, cni->other_company_name, owned, cni->company_name);
+	AddCompanyNewsItem(std::move(headline), std::move(cni));
+}
+
+/**
+ * Move a share trade amount from the Other expense line into the share trading line.
+ * The command system books the cost of a command to the acting company after the command runs.
+ * @param company Acting company.
+ * @param cost Cost returned by the command; negative for income.
+ */
+static void RecordShareTrade(Company *company, Money cost)
+{
+	company->yearly_expenses[0][ExpensesType::Other] -= cost;
+	company->share_trading[0] += cost;
+}
+
+/**
  * Buy up to a number of 1% shares in another company.
  * @param flags operation to perform
  * @param target_company company to buy the shares from
@@ -2191,6 +2232,10 @@ CommandCost CmdBuyShareInCompany(DoCommandFlags flags, CompanyID target_company,
 	if (available == 0) return CommandCost(STR_ERROR_NO_SHARES_AVAILABLE);
 
 	const uint buy_count = std::min(static_cast<uint>(count), available);
+	/* AI companies may not gain control of companies that are not AI companies. */
+	if (!own_buyback && Company::IsValidAiID(_current_company) && !c->is_ai && owned + buy_count >= COMPANY_CONTROL_SHARES) {
+		return CommandCost(STR_ERROR_AI_CANNOT_CONTROL_HUMAN_COMPANY);
+	}
 	const Money total_cost = CalculateSharePrice(c) * buy_count;
 	CommandCost cost(ExpensesType::Other, total_cost);
 
@@ -2209,8 +2254,18 @@ CommandCost CmdBuyShareInCompany(DoCommandFlags flags, CompanyID target_company,
 		if (own_buyback) {
 			c->share_capital -= total_cost;
 		} else {
-			c->money += total_cost;
+			SubtractShareMoney(c, -total_cost, false);
 			c->share_capital += total_cost;
+		}
+		Company *actor = Company::GetIfValid(_current_company);
+		if (actor != nullptr) RecordShareTrade(actor, total_cost);
+
+		const uint new_owned = owned + buy_count;
+		if (!own_buyback && actor != nullptr && (!actor->is_ai || !c->is_ai)) {
+			if ((owned < COMPANY_CONTROL_SHARES && new_owned >= COMPANY_CONTROL_SHARES) ||
+					(owned < COMPANY_NEAR_CONTROL_SHARES && new_owned >= COMPANY_NEAR_CONTROL_SHARES)) {
+				AddShareControlNews(c, actor, new_owned);
+			}
 		}
 		SetWindowClassesDirty(WindowClass::Company);
 	}
@@ -2248,8 +2303,10 @@ CommandCost CmdSellShareInCompany(DoCommandFlags flags, CompanyID target_company
 			}
 		}
 		assert(remaining == 0);
-		c->money -= total_price;
+		SubtractShareMoney(c, total_price, false);
 		c->share_capital -= total_price;
+		Company *actor = Company::GetIfValid(_current_company);
+		if (actor != nullptr) RecordShareTrade(actor, -total_price);
 		SetWindowClassesDirty(WindowClass::Company);
 	}
 	return CommandCost(ExpensesType::Other, -total_price);

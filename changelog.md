@@ -2,6 +2,7 @@
 
 - Feature: Company share trading, majority control, monthly dividends, share-based takeover rules, acting limits and AI share trading
 - Feature: [Script] API for buying, selling and querying company shares in ScriptCompany
+- Feature: Show all share owners, share finance lines and share control news, re-check share prices before purchase, limit AI companies to 50 shares of a player company and raise AI share trades to 25 per month
 
 ## 16.x
 

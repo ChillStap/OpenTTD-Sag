@@ -44,10 +44,13 @@ While acting as a controlled company, the controller cannot give money to its ow
 
 AI companies trade shares once per economy month when the setting is on and AI companies are active:
 
-- Buy up to 5 shares per month in another company until they own 51 shares, if they can keep a cash reserve.
-- Buy back up to 5 unowned shares of themselves when another company owns at least 25 of their shares. The buyback costs company money and does not change the share price. The shares can no longer be bought by other companies.
-- Sell up to 5 shares when their money is below zero. They keep enough shares to stay in control and skip companies that cannot pay for the buyback.
+- Trade up to 25 shares per month. The actual count is limited by the available cash and the cash reserve.
+- Buy shares in another company until they own 51 shares of an AI company, or 50 shares of a non-AI company.
+- Buy back unowned shares of themselves when another company owns at least 25 of their shares. The buyback costs company money and does not change the share price. The shares can no longer be bought by other companies.
+- Sell shares when their money is below zero. They keep enough shares to stay in control and skip companies that cannot pay for the buyback.
 - Do not trade shares while they are controlled by another company.
+
+AI companies cannot gain control of a non-AI company. The trade command fails if an AI company would reach 51 shares in a non-AI company, and a majority of shares gives an AI company no control of a non-AI company.
 
 AI trading runs only on the server in network games and only when AI companies are allowed in multiplayer.
 
@@ -80,13 +83,16 @@ Every method returns 0, `false`, or `COMPANY_INVALID` when a company is invalid.
 
 ## 7.0) Saves and network games
 
-Share owners are saved per company as one byte per share. The net cash from share sales is saved with the company. Saves from before the share format load with all shares unowned and no share capital.
+Share owners are saved per company as one byte per share. The net cash from share sales and the yearly share trading and share dividend amounts are saved with the company. Saves from before the share format load with all shares unowned, no share capital and no share finance history.
 
 Share trades use the normal command system. On a network server the server checks that a client controls the company it acts as. Share control does not depend on the client; it is stored with the company.
 
 ## 8.0) Company window
 
+- The share summary shows the control threshold, your shares, the controller, all other share owners with their share counts, the price, the next trade costs and the unowned shares.
 - Buy and Sell buttons trade 5 shares by default. Hold Ctrl for 1 share, or Shift for the maximum number of shares (all unowned shares to buy, or all your shares to sell).
-- Buying asks for confirmation when the purchase gives control or costs more than 10% of your company money.
-- Selling asks for confirmation when it loses control.
+- Buying asks for confirmation when the purchase gives control or costs more than 10% of your company money. The confirmation shows the total cost. Before the trade runs, the game checks the share count and the price again. If either changed, the game shows the new cost and asks again.
+- Selling asks for confirmation when it loses control. Before the trade runs, the game checks the share count again.
 - A disabled button shows a tooltip that says why trading is not possible.
+- News warns when a company reaches 25 shares in another company or gains control with 51 shares. News is not shown for a trade between two AI companies.
+- The finances window has its own Share Trading and Share Dividends lines for the current year and the two previous years.
