@@ -17,6 +17,7 @@ set(TRACK_ACCESS_NETWORK_COMMAND
     -DOPENTTD_EXECUTABLE=$<TARGET_FILE:openttd>
     -DFIXTURE_FILE=${CMAKE_BINARY_DIR}/game/track_access/test.sav
     -DWORK_ROOT=${CMAKE_BINARY_DIR}/regression_track_access_network
+    -DFIXTURE_CACHE_DIR=${CMAKE_BINARY_DIR}/regression_track_access_fixture
     -P "${CMAKE_SOURCE_DIR}/cmake/scripts/NetworkRegression.cmake"
 )
 
