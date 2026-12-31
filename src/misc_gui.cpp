@@ -1118,6 +1118,9 @@ struct QueryWindow : public Window {
 			case WID_Q_CAPTION:
 				return this->caption.GetDecodedString();
 
+			case WID_Q_TEXT:
+				return this->message.GetDecodedString();
+
 			default:
 				return this->Window::GetWidgetString(widget, stringid);
 		}

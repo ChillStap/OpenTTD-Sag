@@ -553,6 +553,11 @@ bool StartActingAsCompany(CompanyID company, bool force)
  */
 void StopActingAsCompany()
 {
+	if (IsActingAsOtherCompany() && _current_company != _local_company) {
+		/* The game tick temporarily uses OWNER_NONE as the current company. */
+		_stop_acting_deferred = true;
+		return;
+	}
 	_stop_acting_deferred = false;
 	if (!IsActingAsOtherCompany()) return;
 

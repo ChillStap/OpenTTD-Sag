@@ -31,9 +31,17 @@
 #include "strings_func.h"
 #include "viewport_func.h"
 #include "window_func.h"
+#include "window_gui.h"
 #include "timer/timer.h"
+#include "timer/timer_game_tick.h"
 #include "company_func.h"
 #include "company_base.h"
+#include "company_gui.h"
+#include "widgets/company_widget.h"
+#include "widgets/misc_widget.h"
+#include "gfx_func.h"
+#include "news_gui.h"
+#include "news_type.h"
 #include "economy_cmd.h"
 #include "vehicle_base.h"
 #include "gamelog.h"
@@ -62,8 +70,33 @@
 static uint _script_current_depth; ///< Depth of scripts running (used to abort execution when #ConReturn is encountered).
 static bool ConExec(std::span<std::string_view> argv);
 
+/** Check if a test console hook is allowed in this build. */
+static bool TestConsoleHookEnabled(const char *env_name)
+{
+#ifndef NDEBUG
+	return true;
+#else
+	const char *env = std::getenv(env_name);
+	return env != nullptr && std::string_view(env) == "1";
+#endif
+}
+
 /* Scheduled execution handling. */
 static std::string _scheduled_monthly_script; ///< Script scheduled to execute by the 'schedule' console command (empty if no script is scheduled).
+static std::string _scheduled_tick_script; ///< Script scheduled to execute after a number of game ticks.
+static uint _scheduled_tick_delay = 0; ///< Game ticks left before #_scheduled_tick_script runs.
+
+/** Timer that runs a script scheduled with 'schedule in-ticks'. */
+static const IntervalTimer<TimerGameTick> _scheduled_tick_timer = {{TimerGameTick::Priority::None, 1}, [](auto) {
+	if (_scheduled_tick_script.empty() || --_scheduled_tick_delay > 0) return;
+
+	/* Clear the schedule before running the script so it can schedule another script. */
+	const std::string filename = _scheduled_tick_script;
+	_scheduled_tick_script.clear();
+	IConsolePrint(CC_DEFAULT, "Executing scheduled script file '{}'...", filename);
+	std::array<std::string_view, 2> args{"exec", filename};
+	ConExec(args);
+}};
 
 /** Timer that runs every month of game time for the 'schedule' console command. */
 static const IntervalTimer<TimerGameCalendar> _scheduled_monthly_timer = {{TimerGameCalendar::Trigger::Month, TimerGameCalendar::Priority::None}, [](auto) {
@@ -1277,8 +1310,25 @@ static bool ConExec(std::span<std::string_view> argv)
 /** Schedule the execution of a script. @copydoc IConsoleCmdProc */
 static bool ConSchedule(std::span<std::string_view> argv)
 {
+	if (argv.size() >= 4 && std::string_view(argv[1]) == "in-ticks") {
+		auto ticks = ParseType<uint>(argv[2]);
+		if (!ticks.has_value() || *ticks == 0) {
+			IConsolePrint(CC_ERROR, "Tick delay must be a positive number.");
+			return true;
+		}
+		std::string_view filename = std::string_view(argv[3]);
+		if (!FioCheckFileExists(filename, Subdirectory::Base)) {
+			IConsolePrint(CC_ERROR, "Script file '{}' not found.", filename);
+			return true;
+		}
+		_scheduled_tick_script = filename;
+		_scheduled_tick_delay = *ticks;
+		IConsolePrint(CC_INFO, "Script file '{}' scheduled to execute in {} ticks.", filename, *ticks);
+		return true;
+	}
+
 	if (argv.size() < 3 || std::string_view(argv[1]) != "on-next-calendar-month") {
-		IConsolePrint(CC_HELP, "Schedule a local script to execute later. Usage: 'schedule on-next-calendar-month <script>'.");
+		IConsolePrint(CC_HELP, "Schedule a local script to execute later. Usage: 'schedule on-next-calendar-month <script>' or 'schedule in-ticks <ticks> <script>'.");
 		return true;
 	}
 
@@ -2073,18 +2123,9 @@ static bool ConActAs(std::span<std::string_view> argv)
 	}
 
 	const bool force = argv.size() >= 3 && argv[2] == "force";
-	if (force) {
-		bool allow_force = false;
-#ifndef NDEBUG
-		allow_force = true;
-#else
-		const char *env = std::getenv("OPENTTD_TEST_ACT_AS_FORCE");
-		allow_force = env != nullptr && std::string_view(env) == "1";
-#endif
-		if (!allow_force) {
-			IConsolePrint(CC_ERROR, "The 'force' option is only available in test builds.");
-			return true;
-		}
+	if (force && !TestConsoleHookEnabled("OPENTTD_TEST_ACT_AS_FORCE")) {
+		IConsolePrint(CC_ERROR, "The 'force' option is only available in test builds.");
+		return true;
 	}
 	if (!StartActingAsCompany(*company_id, force)) {
 		IConsolePrint(CC_ERROR, "Cannot act as company #{}: you do not control it.", *company_id + 1);
@@ -2176,7 +2217,25 @@ static bool ConSellShares(std::span<std::string_view> argv)
 	return true;
 }
 
-/** Dump share ownership and control. @copydoc IConsoleCmdProc */
+/** Remove non-printable characters from text for stable console log output. */
+static std::string CleanConsoleText(std::string_view text)
+{
+	std::string result;
+	result.reserve(text.size());
+	bool space = false;
+	for (unsigned char c : text) {
+		if (c == ' ' || c == '\r' || c == '\n' || c == '\t') {
+			space = true;
+		} else if (c >= 0x20 && c != 0x7f) {
+			if (space && !result.empty()) result.push_back(' ');
+			space = false;
+			result.push_back(static_cast<char>(c));
+		}
+	}
+	return result;
+}
+
+/** Dump share ownership, control, finance totals and news. @copydoc IConsoleCmdProc */
 static bool ConDumpShares(std::span<std::string_view>)
 {
 	for (const Company *c : Company::Iterate()) {
@@ -2188,7 +2247,88 @@ static bool ConDumpShares(std::span<std::string_view>)
 		}
 		const CompanyID controller = GetControllingCompany(c->index);
 		IConsolePrint(CC_DEFAULT, "SHARES_CONTROL: company={} controller={}", c->index.base(), Company::IsValidID(controller) ? controller.base() : -1);
+		IConsolePrint(CC_DEFAULT, "SHARES_FINANCE: company={} trading={} dividends={}", c->index.base(), c->share_trading[0], c->share_dividends[0]);
 	}
+	for (const NewsItem &news : GetNews()) {
+		IConsolePrint(CC_DEFAULT, "SHARES_NEWS: {}", CleanConsoleText(news.GetStatusText()));
+	}
+	return true;
+}
+
+/** Test hook to click company share dialogs and inspect confirmation prompts. @copydoc IConsoleCmdProc */
+static bool ConShareUi(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2) {
+		IConsolePrint(CC_HELP, "Test share dialogs. Usage: 'share_ui click <company-id> buy|sell [shift]' | 'share_ui dump' | 'share_ui yes' | 'share_ui no'.");
+		return true;
+	}
+
+	if (!TestConsoleHookEnabled("OPENTTD_TEST_SHARE_UI")) {
+		IConsolePrint(CC_ERROR, "This command is only available in test builds.");
+		return true;
+	}
+
+	const std::string_view action = argv[1];
+	if (action == "dump") {
+		Window *w = FindWindowById(WindowClass::ConfirmPopupQuery, 0);
+		if (w == nullptr) {
+			IConsolePrint(CC_DEFAULT, "SHARE_DIALOG: none");
+		} else {
+			const std::string caption = CleanConsoleText(w->GetWidgetString(WID_Q_CAPTION, STR_NULL));
+			const std::string message = CleanConsoleText(w->GetWidgetString(WID_Q_TEXT, STR_NULL));
+			IConsolePrint(CC_DEFAULT, "SHARE_DIALOG: present caption=\"{}\" message=\"{}\"", caption, message);
+		}
+		return true;
+	}
+
+	if (action == "yes" || action == "no") {
+		Window *w = FindWindowById(WindowClass::ConfirmPopupQuery, 0);
+		if (w == nullptr) {
+			IConsolePrint(CC_ERROR, "SHARE_UI: no dialog to answer");
+			return true;
+		}
+		const bool yes = action == "yes";
+		AutoRestoreBackup cur_company(_current_company, _local_company);
+		w->OnClick(Point{}, yes ? WID_Q_YES : WID_Q_NO, 1);
+		IConsolePrint(CC_DEFAULT, "SHARE_UI: answered {}", yes ? "yes" : "no");
+		return true;
+	}
+
+	if (action != "click" || argv.size() < 4) {
+		IConsolePrint(CC_HELP, "Usage: 'share_ui click <company-id> buy|sell [shift]' | 'share_ui dump' | 'share_ui yes' | 'share_ui no'.");
+		return true;
+	}
+	auto company_id = ParseCompanyID(argv[2]);
+	if (!company_id.has_value() || !Company::IsValidID(*company_id)) {
+		IConsolePrint(CC_ERROR, "Company does not exist.");
+		return true;
+	}
+	const std::string_view button = argv[3];
+	if (button != "buy" && button != "sell") {
+		IConsolePrint(CC_ERROR, "SHARE_UI: button must be buy or sell");
+		return true;
+	}
+
+	Window *w = FindWindowById(WindowClass::Company, *company_id);
+	if (w == nullptr) {
+		ShowCompany(*company_id);
+		w = FindWindowById(WindowClass::Company, *company_id);
+		if (w == nullptr) {
+			IConsolePrint(CC_ERROR, "SHARE_UI: could not open company window");
+			return true;
+		}
+	}
+
+	const WidgetID widget = button == "buy" ? WID_C_BUY_SHARE : WID_C_SELL_SHARE;
+	const ControlInputs saved = _input_pressed;
+	_input_pressed.Reset(ControlInput::Shift);
+	if (argv.size() >= 5 && argv[4] == "shift") {
+		_input_pressed.Set(ControlInput::Shift);
+	}
+	AutoRestoreBackup cur_company(_current_company, _local_company);
+	w->OnClick(Point{}, widget, 1);
+	_input_pressed = saved;
+	IConsolePrint(CC_DEFAULT, "SHARE_UI: clicked company={} button={}", company_id->base(), button);
 	return true;
 }
 
@@ -3215,6 +3355,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("buy_shares",              ConBuyShares);
 	IConsole::CmdRegister("sell_shares",             ConSellShares);
 	IConsole::CmdRegister("dump_shares",             ConDumpShares);
+	IConsole::CmdRegister("share_ui",                ConShareUi);
 	IConsole::AliasRegister("players",               "companies");
 	IConsole::CmdRegister("dump_track_access",       ConDumpTrackAccess);
 
