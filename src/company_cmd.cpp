@@ -247,6 +247,20 @@ void SubtractShareMoney(Company *company, Money cost, bool dividends)
 	InvalidateCompanyWindows(company);
 }
 
+/**
+ * Move the share finance totals of a company to the previous year and reset
+ * the current year.
+ * @param c Company to update.
+ */
+void MoveShareFinancesToPreviousYear(Company *c)
+{
+	if (c == nullptr) return;
+	std::rotate(std::rbegin(c->share_trading), std::rbegin(c->share_trading) + 1, std::rend(c->share_trading));
+	c->share_trading[0] = 0;
+	std::rotate(std::rbegin(c->share_dividends), std::rbegin(c->share_dividends) + 1, std::rend(c->share_dividends));
+	c->share_dividends[0] = 0;
+}
+
 /** Add a line to the company share summary. */
 static void AddShareSummaryLine(std::vector<CompanyShareSummaryLine> &lines, StringID string, CompanyID company = INVALID_OWNER, std::initializer_list<int64_t> params = {})
 {
@@ -1278,10 +1292,7 @@ static const IntervalTimer<TimerGameEconomy> _economy_companies_yearly({TimerGam
 		/* Move expenses to previous years. */
 		std::rotate(std::rbegin(c->yearly_expenses), std::rbegin(c->yearly_expenses) + 1, std::rend(c->yearly_expenses));
 		c->yearly_expenses[0].fill(0);
-		std::rotate(std::rbegin(c->share_trading), std::rbegin(c->share_trading) + 1, std::rend(c->share_trading));
-		c->share_trading[0] = 0;
-		std::rotate(std::rbegin(c->share_dividends), std::rbegin(c->share_dividends) + 1, std::rend(c->share_dividends));
-		c->share_dividends[0] = 0;
+		MoveShareFinancesToPreviousYear(c);
 		InvalidateWindowData(WindowClass::Finances, c->index);
 	}
 

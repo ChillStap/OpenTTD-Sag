@@ -254,6 +254,7 @@ Money CalculateSharePrice(const Company *c);
 Money CalculateShareDividend(const Company *c);
 Money PayShareDividends(Company *c);
 void SubtractShareMoney(Company *company, Money cost, bool dividends);
+void MoveShareFinancesToPreviousYear(Company *c);
 uint GetAmountOwnedBy(const Company *c, Owner owner);
 bool DoesCompanyControl(CompanyID owner, CompanyID target);
 CompanyID GetControllingCompany(CompanyID target);

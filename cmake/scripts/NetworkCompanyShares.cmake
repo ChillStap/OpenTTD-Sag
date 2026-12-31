@@ -144,7 +144,9 @@ function(read_test_logs out)
         "${WORK_ROOT}/cli/c_d5.log" "${WORK_ROOT}/cli/c_d6.log"
         "${WORK_ROOT}/cli/c_d7.log" "${WORK_ROOT}/cli/c_d7b.log"
         "${WORK_ROOT}/cli/c_d7c.log" "${WORK_ROOT}/cli/c_d8.log"
-        "${WORK_ROOT}/cli/c_step2.log")
+        "${WORK_ROOT}/cli/c_step2.log"
+        "${WORK_ROOT}/cli/c_post1.log" "${WORK_ROOT}/cli/c_post2.log"
+        "${WORK_ROOT}/cli/c_post3.log")
         if(EXISTS "${path}")
             file(READ "${path}" part)
             string(APPEND text "\n--- ${path} ---\n${part}")
@@ -296,7 +298,14 @@ file(WRITE "${WORK_ROOT}/cli/scripts/d7c.scr"
 file(WRITE "${WORK_ROOT}/cli/scripts/d8.scr"
     "script c_d8.log\ndump_shares\nshare_ui dump\nshare_ui yes\nshare_ui dump\ndump_shares\nshare_ui no\nshare_ui dump\ndump_shares\nschedule on-next-calendar-month scripts/month1.scr\nscript\n")
 file(WRITE "${WORK_ROOT}/cli/scripts/month1.scr" "schedule on-next-calendar-month scripts/step2.scr\n")
-file(WRITE "${WORK_ROOT}/cli/scripts/step2.scr" "script c_step2.log\ndump_shares\nact_as 2 force\nbuy_shares 4 1\nscript\n")
+file(WRITE "${WORK_ROOT}/cli/scripts/step2.scr"
+    "script c_step2.log\ndump_shares\nact_as 2 force\nbuy_shares 4 1\nschedule in-ticks 30 scripts/post1.scr\nscript\n")
+file(WRITE "${WORK_ROOT}/cli/scripts/post1.scr"
+    "script c_post1.log\nstop_acting\ndump_shares\nshare_ui click 3 buy\nshare_ui dump\nschedule in-ticks 15 scripts/post2.scr\nscript\n")
+file(WRITE "${WORK_ROOT}/cli/scripts/post2.scr"
+    "script c_post2.log\nshare_ui dump\ndump_shares\nshare_ui click 3 buy ctrl\nshare_ui dump\nschedule in-ticks 15 scripts/post3.scr\nscript\n")
+file(WRITE "${WORK_ROOT}/cli/scripts/post3.scr"
+    "script c_post3.log\nshare_ui dump\ndump_shares\nscript\n")
 
 if(CMAKE_HOST_WIN32)
     set(LAUNCH_SERVER "${WORK_ROOT}/run_server.ps1")
@@ -366,11 +375,16 @@ if(NOT client_alive)
     fail_test("Client was disconnected after the rejected command")
 endif()
 
+wait_for_file_text(post3_done "${WORK_ROOT}/cli/c_post3.log" "Console log file closed" 30000)
+if(NOT post3_done)
+    fail_test("Client did not finish the no-dialog and Ctrl-click share steps")
+endif()
+
 kill_all()
 
 read_logs(server_log "${WORK_ROOT}/srv/err.log" "${WORK_ROOT}/srv/out.log")
 read_logs(client_log "${WORK_ROOT}/cli/err.log" "${WORK_ROOT}/cli/out.log")
-foreach(step d1 d2 d3 d4 d5 d6 d7 d7b d7c d8 step2)
+foreach(step d1 d2 d3 d4 d5 d6 d7 d7b d7c d8 step2 post1 post2 post3)
     read_logs(${step}_log "${WORK_ROOT}/cli/c_${step}.log")
 endforeach()
 
@@ -505,6 +519,24 @@ expect_log_text(step2_log "SHARES_FINANCE: company=0 trading=219956 dividends=-2
 expect_log_text(step2_log "SHARES_FINANCE: company=1 trading=235954 dividends=7326" "Final finance totals")
 expect_log_text(step2_log "SHARES_FINANCE: company=2 trading=-3 dividends=3" "Final finance totals")
 expect_log_text(step2_log "SHARES_FINANCE: company=3 trading=-455907 dividends=-5151" "Final finance totals")
+
+# A cheap buy that does not give control opens no confirmation dialog and buys 5 shares.
+expect_log_text(post1_log "SHARE_DIALOG: none" "No-dialog buy click")
+expect_log_text(post1_log "SHARES: company=2 unowned=72 price=1" "No-dialog buy start")
+expect_log_text(post1_log "SHARES_OWNER: company=2 owner=3 count=3" "No-dialog buy start")
+expect_log_text(post2_log "SHARE_DIALOG: none" "No-dialog buy result")
+expect_log_text(post2_log "SHARES: company=2 unowned=67 price=1" "No-dialog buy result")
+expect_log_text(post2_log "SHARES_OWNER: company=2 owner=3 count=8" "No-dialog buy result")
+expect_log_text(post2_log "SHARES_FINANCE: company=2 trading=-8 dividends=6" "No-dialog buy result")
+expect_log_text(post2_log "SHARES_FINANCE: company=3 trading=-455902 dividends=-5154" "No-dialog buy result")
+
+# A Ctrl-click buy buys 1 share, not the default 5 shares.
+expect_log_text(post3_log "SHARE_DIALOG: none" "Ctrl-click buy result")
+expect_log_text(post3_log "SHARES: company=2 unowned=66 price=1" "Ctrl-click buy result")
+expect_log_text(post3_log "SHARES_OWNER: company=2 owner=3 count=9" "Ctrl-click buy result")
+expect_log_text(post3_log "SHARES_FINANCE: company=2 trading=-9 dividends=6" "Ctrl-click buy result")
+expect_log_text(post3_log "SHARES_FINANCE: company=3 trading=-455901 dividends=-5154" "Ctrl-click buy result")
+reject_log_text(post3_log "SHARES_OWNER: company=2 owner=3 count=13" "Ctrl-click buy result")
 
 processes_still_running(running)
 if(NOT running STREQUAL "")

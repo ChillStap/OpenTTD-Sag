@@ -2241,6 +2241,7 @@ static bool ConDumpShares(std::span<std::string_view>)
 	for (const Company *c : Company::Iterate()) {
 		const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
 		IConsolePrint(CC_DEFAULT, "SHARES: company={} unowned={} price={}", c->index.base(), unowned, CalculateSharePrice(c));
+		IConsolePrint(CC_DEFAULT, "SHARES_CAPITAL: company={} capital={}", c->index.base(), c->share_capital);
 		for (const Company *owner : Company::Iterate()) {
 			const uint amount = GetAmountOwnedBy(c, owner->index);
 			if (amount != 0) IConsolePrint(CC_DEFAULT, "SHARES_OWNER: company={} owner={} count={}", c->index.base(), owner->index.base(), amount);
@@ -2259,7 +2260,7 @@ static bool ConDumpShares(std::span<std::string_view>)
 static bool ConShareUi(std::span<std::string_view> argv)
 {
 	if (argv.size() < 2) {
-		IConsolePrint(CC_HELP, "Test share dialogs. Usage: 'share_ui click <company-id> buy|sell [shift]' | 'share_ui dump' | 'share_ui yes' | 'share_ui no'.");
+		IConsolePrint(CC_HELP, "Test share dialogs. Usage: 'share_ui click <company-id> buy|sell [shift|ctrl]' | 'share_ui dump' | 'share_ui yes' | 'share_ui no'.");
 		return true;
 	}
 
@@ -2295,7 +2296,7 @@ static bool ConShareUi(std::span<std::string_view> argv)
 	}
 
 	if (action != "click" || argv.size() < 4) {
-		IConsolePrint(CC_HELP, "Usage: 'share_ui click <company-id> buy|sell [shift]' | 'share_ui dump' | 'share_ui yes' | 'share_ui no'.");
+		IConsolePrint(CC_HELP, "Usage: 'share_ui click <company-id> buy|sell [shift|ctrl]' | 'share_ui dump' | 'share_ui yes' | 'share_ui no'.");
 		return true;
 	}
 	auto company_id = ParseCompanyID(argv[2]);
@@ -2322,8 +2323,11 @@ static bool ConShareUi(std::span<std::string_view> argv)
 	const WidgetID widget = button == "buy" ? WID_C_BUY_SHARE : WID_C_SELL_SHARE;
 	const ControlInputs saved = _input_pressed;
 	_input_pressed.Reset(ControlInput::Shift);
+	_input_pressed.Reset(ControlInput::Ctrl);
 	if (argv.size() >= 5 && argv[4] == "shift") {
 		_input_pressed.Set(ControlInput::Shift);
+	} else if (argv.size() >= 5 && argv[4] == "ctrl") {
+		_input_pressed.Set(ControlInput::Ctrl);
 	}
 	AutoRestoreBackup cur_company(_current_company, _local_company);
 	w->OnClick(Point{}, widget, 1);

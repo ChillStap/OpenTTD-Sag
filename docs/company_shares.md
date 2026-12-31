@@ -62,8 +62,8 @@ These commands are for local play and testing:
 | --- | --- |
 | `buy_shares <company-id> [count]` | Buy shares in another company. `count` defaults to 5 and must be 1 to 75. |
 | `sell_shares <company-id> [count]` | Sell shares in another company. `count` defaults to 5 and must be 1 to 75. |
-| `dump_shares` | Print unowned shares, price, share owners, the controller, yearly share finance totals, and share news for every company. |
-| `share_ui click <company-id> buy\|sell [shift]` | Test hook to open the company window and click a share button. Available in debug builds, and in release builds only when `OPENTTD_TEST_SHARE_UI=1` is set. |
+| `dump_shares` | Print unowned shares, price, share capital, share owners, the controller, yearly share finance totals, and share news for every company. |
+| `share_ui click <company-id> buy\|sell [shift\|ctrl]` | Test hook to open the company window and click a share button. Available in debug builds, and in release builds only when `OPENTTD_TEST_SHARE_UI=1` is set. |
 | `share_ui dump`, `share_ui yes`, `share_ui no` | Test hooks to print or answer the active share confirmation dialog. |
 | `schedule in-ticks <ticks> <script>` | Run a local console script after a number of game ticks. The network share test uses this to wait between dialog steps. |
 | `act_as <company-id> [force]` | Act as a company that you control through shares. `force` skips the control check and is a local test hook. It is available in debug builds, and in release builds only when the `OPENTTD_TEST_ACT_AS_FORCE=1` environment variable is set (used by the network tests). The server still rejects commands and chat from a client that does not control the company. |

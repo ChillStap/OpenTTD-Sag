@@ -2064,11 +2064,27 @@ static void CompaniesPayShareDividends()
 	for (Company *c : Company::Iterate()) PayShareDividends(c);
 }
 
+/**
+ * Check whether AI companies may trade shares this month.
+ * In a network game, only the server may trade shares, and only when AI
+ * companies are allowed in multiplayer. Single-player games always allow it.
+ * @param networking Whether this is a network game.
+ * @param network_server Whether this game instance is the network server.
+ * @param ai_in_multiplayer Whether AI companies are allowed in multiplayer.
+ * @param company_shares Whether company shares are enabled.
+ * @return \c true if AI companies may trade shares this month.
+ */
+bool CanRunMonthlyAITradeShares(bool networking, bool network_server, bool ai_in_multiplayer, bool company_shares)
+{
+	if (!company_shares) return false;
+	if (networking && (!network_server || !ai_in_multiplayer)) return false;
+	return true;
+}
+
 /** Let AI companies trade shares once a month. */
 static void CompaniesAITradeShares()
 {
-	if (!_settings_game.economy.company_shares) return;
-	if (_networking && (!_network_server || !_settings_game.ai.ai_in_multiplayer)) return;
+	if (!CanRunMonthlyAITradeShares(_networking, _network_server, _settings_game.ai.ai_in_multiplayer, _settings_game.economy.company_shares)) return;
 
 	for (const Company *c : Company::Iterate()) {
 		const AIShareDecision decision = DecideAIShareTrade(c);

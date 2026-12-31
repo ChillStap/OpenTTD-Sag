@@ -15,6 +15,7 @@
 #include "../company_base.h"
 #include "../company_cmd.h"
 #include "../company_func.h"
+#include "../company_gui.h"
 #include "../economy_cmd.h"
 #include "../misc_cmd.h"
 #include "../network/network_base.h"
@@ -618,6 +619,33 @@ TEST_CASE("Company shares - AI share trades do not add share news")
 	CHECK(GetNews().size() == news_before);
 }
 
+TEST_CASE("Company shares - monthly AI trading runs on the server only with AI multiplayer on")
+{
+	/* Single-player games allow AI share trading when the setting is on. */
+	CHECK(CanRunMonthlyAITradeShares(false, false, false, true));
+	CHECK_FALSE(CanRunMonthlyAITradeShares(false, false, false, false));
+
+	/* Network clients never trade shares. */
+	CHECK_FALSE(CanRunMonthlyAITradeShares(true, false, true, true));
+	CHECK_FALSE(CanRunMonthlyAITradeShares(true, false, false, true));
+
+	/* The network server needs AI companies allowed in multiplayer. */
+	CHECK_FALSE(CanRunMonthlyAITradeShares(true, true, false, true));
+	CHECK(CanRunMonthlyAITradeShares(true, true, true, true));
+	CHECK_FALSE(CanRunMonthlyAITradeShares(true, true, true, false));
+
+	/* One monthly run trades at most 25 shares for an AI company. */
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.home->is_ai = true;
+	cleanup.home->money = 1000000;
+	cleanup.target->money = 1000;
+	const AIShareDecision decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Buy);
+	CHECK(decision.target == SHARE_TEST_TARGET);
+	CHECK(decision.count == 25);
+}
+
 TEST_CASE("Company shares - bankruptcy offer goes to the controller first")
 {
 	CompanySharesTestCleanup cleanup;
@@ -763,6 +791,40 @@ TEST_CASE("Company shares - share money has its own finance lines")
 	CHECK(cleanup.home->share_dividends[0] == -paid);
 	CHECK(cleanup.home->share_trading[0] == 30);
 	CHECK(cleanup.target->share_trading[0] == -30);
+}
+
+TEST_CASE("Company shares - yearly change moves share money to the previous year")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+
+	cleanup.home->share_trading = {50, -30, 70};
+	cleanup.home->share_dividends = {-10, 40, 5};
+	MoveShareFinancesToPreviousYear(cleanup.home);
+	CHECK(cleanup.home->share_trading[0] == 0);
+	CHECK(cleanup.home->share_trading[1] == 50);
+	CHECK(cleanup.home->share_trading[2] == -30);
+	CHECK(cleanup.home->share_dividends[0] == 0);
+	CHECK(cleanup.home->share_dividends[1] == -10);
+	CHECK(cleanup.home->share_dividends[2] == 40);
+
+	/* A second year change moves the older values again. */
+	MoveShareFinancesToPreviousYear(cleanup.home);
+	CHECK(cleanup.home->share_trading[0] == 0);
+	CHECK(cleanup.home->share_trading[1] == 0);
+	CHECK(cleanup.home->share_trading[2] == 50);
+	CHECK(cleanup.home->share_dividends[0] == 0);
+	CHECK(cleanup.home->share_dividends[1] == 0);
+	CHECK(cleanup.home->share_dividends[2] == -10);
+}
+
+TEST_CASE("Company shares - buy confirmation asks above 10 percent of company money")
+{
+	CHECK_FALSE(ShouldConfirmBuyShares(false, 99, 1000));
+	CHECK_FALSE(ShouldConfirmBuyShares(false, 100, 1000));
+	CHECK(ShouldConfirmBuyShares(false, 101, 1000));
+	CHECK(ShouldConfirmBuyShares(false, 1, 9));
+	CHECK(ShouldConfirmBuyShares(true, 1, 1000000));
 }
 
 TEST_CASE("Company shares - trade commands do not use Shift estimate only")

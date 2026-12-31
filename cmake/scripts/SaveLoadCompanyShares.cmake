@@ -60,32 +60,40 @@ foreach(dir prep verify old)
     file(WRITE "${WORK_ROOT}/${dir}/openttd.cfg" "[gui]\nautosave_on_exit = false\n")
 endforeach()
 
-# Buy shares as company #4 and save in the new format.
+# Buy shares as company #4, wait for one monthly dividend, and save in the new format.
 file(WRITE "${WORK_ROOT}/prep/openttd.cfg" "[gui]\nautosave_on_exit = true\n")
 file(WRITE "${WORK_ROOT}/prep/scripts/game_start.scr"
-    "script pre.log\nbuy_shares 2 51\ndump_shares\nscript\n")
-run_openttd("${WORK_ROOT}/prep" 100)
+    "script pre.log\nbuy_shares 2 51\ndump_shares\nschedule on-next-calendar-month scripts/after_month.scr\nscript\n")
+file(WRITE "${WORK_ROOT}/prep/scripts/after_month.scr" "exit\n")
+run_openttd("${WORK_ROOT}/prep" 3000)
 
 if(NOT EXISTS "${WORK_ROOT}/prep/save/autosave/exit.sav")
     message(FATAL_ERROR "New-format save was not written by the preparation run")
 endif()
 expect_text("${WORK_ROOT}/prep/pre.log" "SHARES: company=1 unowned=24 price=1" "prepared save")
+expect_text("${WORK_ROOT}/prep/pre.log" "SHARES_CAPITAL: company=1 capital=51" "prepared save")
 expect_text("${WORK_ROOT}/prep/pre.log" "SHARES_OWNER: company=1 owner=3 count=51" "prepared save")
 expect_text("${WORK_ROOT}/prep/pre.log" "SHARES_CONTROL: company=1 controller=3" "prepared save")
+expect_text("${WORK_ROOT}/prep/pre.log" "SHARES_FINANCE: company=1 trading=-51 dividends=0" "prepared save")
+expect_text("${WORK_ROOT}/prep/pre.log" "SHARES_FINANCE: company=3 trading=51 dividends=0" "prepared save")
 
-# Load the new-format save and check the share ownership was persisted.
+# Load the new-format save and check share ownership, money and finance were persisted.
 copy_fixture("${WORK_ROOT}/prep/save/autosave/exit.sav" "${WORK_ROOT}/verify/fixture.sav")
 file(WRITE "${WORK_ROOT}/verify/scripts/game_start.scr" "script verify.log\ndump_shares\nscript\n")
 run_openttd("${WORK_ROOT}/verify" 100)
 expect_text("${WORK_ROOT}/verify/verify.log" "SHARES: company=1 unowned=24 price=1" "loaded new save")
+expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_CAPITAL: company=1 capital=51" "loaded new save")
 expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_OWNER: company=1 owner=3 count=51" "loaded new save")
 expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_CONTROL: company=1 controller=3" "loaded new save")
+expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_FINANCE: company=1 trading=-51 dividends=51" "loaded new save")
+expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_FINANCE: company=3 trading=51 dividends=-51" "loaded new save")
 
 # Load the old-format save without share data. All shares must be unowned.
 file(WRITE "${WORK_ROOT}/old/scripts/game_start.scr" "script old.log\ndump_shares\nscript\n")
 run_openttd("${WORK_ROOT}/old" 100)
 foreach(company RANGE 0 3)
     expect_text("${WORK_ROOT}/old/old.log" "SHARES: company=${company} unowned=75 price=1" "loaded old save")
+    expect_text("${WORK_ROOT}/old/old.log" "SHARES_CAPITAL: company=${company} capital=0" "loaded old save")
     expect_text("${WORK_ROOT}/old/old.log" "SHARES_CONTROL: company=${company} controller=-1" "loaded old save")
 endforeach()
 file(READ "${WORK_ROOT}/old/old.log" old_log)

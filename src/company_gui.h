@@ -11,6 +11,7 @@
 #define COMPANY_GUI_H
 
 #include "company_type.h"
+#include "economy_type.h"
 #include "group_type.h"
 #include "gfx_type.h"
 
@@ -22,6 +23,7 @@ void ShowCompanyStations(CompanyID company);
 void ShowCompanyFinances(CompanyID company);
 void ShowCompany(CompanyID company);
 
+bool ShouldConfirmBuyShares(bool gives_control, Money cost, Money money);
 void InvalidateCompanyWindows(const Company *c);
 void CloseCompanyWindows(CompanyID company);
 void DirtyCompanyInfrastructureWindows(CompanyID company);

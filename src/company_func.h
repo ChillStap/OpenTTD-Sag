@@ -42,6 +42,7 @@ struct AIShareDecision {
 };
 
 AIShareDecision DecideAIShareTrade(const Company *c);
+bool CanRunMonthlyAITradeShares(bool networking, bool network_server, bool ai_in_multiplayer, bool company_shares);
 void ShowBuyCompanyDialog(CompanyID company, bool hostile_takeover);
 void CompanyAdminUpdate(const Company *company);
 void CompanyAdminBankrupt(CompanyID company_id);

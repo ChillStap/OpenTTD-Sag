@@ -1971,6 +1971,18 @@ static void BuySharesConfirmationCallback(Window *w, bool confirmed);
 static EncodedString GetBuySharesConfirmationQuery(uint share_count, Money cost);
 
 /**
+ * Check whether a share purchase needs a confirmation dialog.
+ * @param gives_control Whether the purchase gives control of the target company.
+ * @param cost Total cost of the purchase.
+ * @param money Money the buying company has.
+ * @return \c true if the confirmation dialog must open.
+ */
+bool ShouldConfirmBuyShares(bool gives_control, Money cost, Money money)
+{
+	return gives_control || cost > money / 10;
+}
+
+/**
  * Window with general information about a company
  */
 struct CompanyWindow : Window
@@ -2411,7 +2423,7 @@ struct CompanyWindow : Window
 				const uint owned = GetAmountOwnedBy(c, _local_company);
 				const bool gives_control = !DoesCompanyControl(_local_company, c->index) && owned + share_count >= COMPANY_CONTROL_SHARES;
 				const Money money = Company::Get(_local_company)->money;
-				if (gives_control || cost > money / 10) {
+				if (ShouldConfirmBuyShares(gives_control, cost, money)) {
 					this->ShowBuySharesConfirmation(share_count, cost);
 				} else {
 					Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, this->window_number, static_cast<uint8_t>(share_count));
