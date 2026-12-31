@@ -19,6 +19,8 @@
 #include "../misc_cmd.h"
 #include "../network/network_base.h"
 #include "../network/network_internal.h"
+#include "../news_gui.h"
+#include "../openttd.h"
 #include "../strings_func.h"
 #include "../table/strings.h"
 
@@ -39,6 +41,8 @@ public:
 	CompanyID old_local_company = _local_company;
 	bool old_company_shares = _settings_game.economy.company_shares;
 	bool old_give_money = _settings_game.economy.give_money;
+	GameMode old_game_mode = _game_mode;
+	uint old_tick_index = _cur_company_tick_index;
 	Company *home = nullptr;
 	Company *target = nullptr;
 	Company *other = nullptr;
@@ -53,6 +57,8 @@ public:
 		_local_company = this->old_local_company;
 		_settings_game.economy.company_shares = this->old_company_shares;
 		_settings_game.economy.give_money = this->old_give_money;
+		_game_mode = this->old_game_mode;
+		_cur_company_tick_index = this->old_tick_index;
 	}
 };
 
@@ -557,6 +563,83 @@ TEST_CASE("Company shares - AI cannot control a non-AI company")
 	CHECK(decision.count == 2);
 }
 
+TEST_CASE("Company shares - AI debt sale keeps control and skips targets that cannot pay")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.home->is_ai = true;
+	cleanup.target->is_ai = true;
+	cleanup.target->money = 1000;
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES + 9);
+
+	/* An AI company in debt sells at most its shares above the control threshold. */
+	cleanup.home->money = -1;
+	AIShareDecision decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Sell);
+	CHECK(decision.target == SHARE_TEST_TARGET);
+	CHECK(decision.count == 9);
+	CommandCost result = CmdSellShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, decision.count);
+	REQUIRE(result.Succeeded());
+	CHECK(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_TARGET));
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == COMPANY_CONTROL_SHARES);
+
+	/* A target that cannot pay for a buyback is skipped. */
+	cleanup.target->share_owners[MAX_COMPANY_SHARES - 1] = SHARE_TEST_HOME;
+	cleanup.target->share_capital = 0;
+	cleanup.target->money = 0;
+	decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::None);
+
+	/* An AI company that only owns controlling shares keeps them while in debt. */
+	cleanup.target->share_owners.fill(INVALID_OWNER);
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES);
+	cleanup.target->money = 1000;
+	decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::None);
+}
+
+TEST_CASE("Company shares - AI share trades do not add share news")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	_game_mode = GameMode::Normal;
+	cleanup.home->is_ai = true;
+	cleanup.target->is_ai = true;
+	cleanup.target->money = 1000;
+	const size_t news_before = GetNews().size();
+
+	/* A trade between two AI companies adds no news. */
+	CommandCost result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, COMPANY_NEAR_CONTROL_SHARES);
+	REQUIRE(result.Succeeded());
+	CHECK(GetNews().size() == news_before);
+	result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, COMPANY_CONTROL_SHARES - COMPANY_NEAR_CONTROL_SHARES);
+	REQUIRE(result.Succeeded());
+	CHECK(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_TARGET));
+	CHECK(GetNews().size() == news_before);
+}
+
+TEST_CASE("Company shares - bankruptcy offer goes to the controller first")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.other = Company::CreateAtIndex(SHARE_TEST_OTHER, StringID{}, false);
+	REQUIRE(cleanup.other != nullptr);
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES);
+
+	/* The other company has a better performance history, but the controller is asked first. */
+	cleanup.other->old_economy[1].performance_history = 1000;
+	cleanup.home->old_economy[1].performance_history = 1;
+	cleanup.target->bankrupt_asked = CompanyMask{}.Set(cleanup.target->index);
+	_current_company = SHARE_TEST_OTHER;
+	_local_company = SHARE_TEST_OTHER;
+	_cur_company_tick_index = cleanup.target->index.base();
+
+	OnTick_Companies();
+	CHECK(cleanup.target->bankrupt_asked.Test(SHARE_TEST_HOME));
+	CHECK_FALSE(cleanup.target->bankrupt_asked.Test(SHARE_TEST_OTHER));
+	CHECK(cleanup.target->bankrupt_timeout > 0);
+}
+
 TEST_CASE("Company shares - AI share trade is limited by cash")
 {
 	CompanySharesTestCleanup cleanup;
@@ -758,6 +841,20 @@ TEST_CASE("Company shares - monthly dividends pay only owned shares")
 	cleanup.target->money = 1000;
 	CHECK(PayShareDividends(cleanup.target) == 0);
 	CHECK(cleanup.target->money == 1000);
+
+	/* Unowned shares and shares held by the paying company get no dividend. */
+	_settings_game.economy.company_shares = true;
+	cleanup.target->share_owners.fill(INVALID_OWNER);
+	OwnShares(cleanup.target, SHARE_TEST_HOME, 5);
+	cleanup.target->share_owners[5] = SHARE_TEST_TARGET;
+	cleanup.target->money = 1000;
+	cleanup.home->money = 1000000;
+	cleanup.target->share_dividends[0] = 0;
+	const Money paid_only_owned = PayShareDividends(cleanup.target);
+	CHECK(paid_only_owned == per_share * 5);
+	CHECK(cleanup.target->money == 1000 - per_share * 5);
+	CHECK(cleanup.home->money == 1000000 + per_share * 5);
+	CHECK(cleanup.target->share_dividends[0] == paid_only_owned);
 }
 
 TEST_CASE("Company shares - acting cannot give money to home or take a loan")
