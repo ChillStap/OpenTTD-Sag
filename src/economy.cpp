@@ -526,6 +526,7 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 			company->track_access = grants.granted_to[company->index.base()];
 			company->track_access_by = grants.granted_by[company->index.base()];
 		}
+		InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
 	}
 
 	/*  Change ownership of tiles */
@@ -2048,6 +2049,7 @@ static const IntervalTimer<TimerGameCalendar> _calendar_inflation_monthly({Timer
 /** Companies pay the monthly rent for track access to the track owner. */
 static void CompaniesPayTrackAccessRent()
 {
+	if (!_settings_game.economy.track_access) return;
 	for (const Company *renter : Company::Iterate()) {
 		for (CompanyID owner = CompanyID::Begin(); owner < MAX_COMPANIES; ++owner) {
 			if (!renter->track_access_by.Test(owner) || !Company::IsValidID(owner)) continue;

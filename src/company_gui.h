@@ -27,5 +27,7 @@ bool ShouldConfirmBuyShares(bool gives_control, Money cost, Money money);
 void InvalidateCompanyWindows(const Company *c);
 void CloseCompanyWindows(CompanyID company);
 void DirtyCompanyInfrastructureWindows(CompanyID company);
+void DumpCompanyTrackAccessWindow(CompanyID company);
+void ScrollCompanyTrackAccessWindow(CompanyID company, bool bottom);
 
 #endif /* COMPANY_GUI_H */

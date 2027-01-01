@@ -150,6 +150,23 @@ struct CompanyShareSummaryLine {
 	uint8_t num_params = 0; ///< Number of numeric parameters used.
 };
 
+/** Type of a line in the track access window of a company. */
+enum class CompanyTrackAccessLineType : uint8_t {
+	Header, ///< Section header.
+	Company, ///< Company name.
+	None, ///< No entries in a section.
+	Value, ///< Line with a money value.
+	Note, ///< Informational note.
+};
+
+/** One line in the track access window of a company. */
+struct CompanyTrackAccessLine {
+	CompanyTrackAccessLineType type; ///< Kind of line.
+	StringID string = INVALID_STRING_ID; ///< String to draw, or #STR_NULL for a company name.
+	CompanyID company = INVALID_OWNER; ///< Company shown on a Company line.
+	Money money = 0; ///< Money value shown on a Value line.
+};
+
 struct Company : CompanyProperties, CompanyPool::PoolItem<&_company_pool> {
 	Company(CompanyID index, StringID name_1 = {}, bool is_ai = false);
 	~Company();
@@ -233,6 +250,7 @@ inline bool CanCompanyUseRailTile(Owner tile_owner, Owner user)
 {
 	if (tile_owner == user) return true;
 	if (!Company::IsValidID(tile_owner) || !Company::IsValidID(user)) return false;
+	if (!_settings_game.economy.track_access) return false;
 	return Company::Get(tile_owner)->track_access.Test(user);
 }
 
@@ -245,6 +263,7 @@ inline bool RailOwnersShareSignalBlock(Owner a, Owner b)
 {
 	if (a == b) return true;
 	if (!Company::IsValidID(a) || !Company::IsValidID(b)) return false;
+	if (!_settings_game.economy.track_access) return false;
 	return Company::Get(a)->track_access.Test(b) || Company::Get(b)->track_access.Test(a);
 }
 
@@ -260,6 +279,8 @@ bool DoesCompanyControl(CompanyID owner, CompanyID target);
 CompanyID GetControllingCompany(CompanyID target);
 std::vector<CompanyShareSummaryLine> GetCompanyShareSummary(const Company *c, CompanyID viewer);
 std::string GetCompanyShareSummaryLineText(const CompanyShareSummaryLine &line);
+std::vector<CompanyTrackAccessLine> GetCompanyTrackAccessSummary(const Company *c);
+std::string GetCompanyTrackAccessLineText(const CompanyTrackAccessLine &line);
 
 extern uint _cur_company_tick_index;
 

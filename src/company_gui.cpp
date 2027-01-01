@@ -36,6 +36,7 @@
 #include "station_func.h"
 #include "company_cmd.h"
 #include "economy_cmd.h"
+#include "console_func.h"
 #include "group_cmd.h"
 #include "group_gui.h"
 #include "misc_cmd.h"
@@ -56,6 +57,7 @@
 /** Company GUI constants. */
 static void DoSelectCompanyManagerFace(Window *parent);
 static void ShowCompanyInfrastructure(CompanyID company);
+static void ShowCompanyTrackAccess(CompanyID company);
 
 /** Source of the amount in a finances window row. */
 enum class FinanceRowSource : uint8_t {
@@ -1874,6 +1876,204 @@ static void ShowCompanyInfrastructure(CompanyID company)
 	AllocateWindowDescFront<CompanyInfrastructureWindow>(_company_infrastructure_desc, company);
 }
 
+static constexpr std::initializer_list<NWidgetPart> _nested_company_track_access_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::Grey),
+		NWidget(WWT_CAPTION, Colours::Grey, WID_CTA_CAPTION),
+		NWidget(WWT_SHADEBOX, Colours::Grey),
+		NWidget(WWT_DEFSIZEBOX, Colours::Grey),
+		NWidget(WWT_STICKYBOX, Colours::Grey),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_CTA_LIST), SetFill(1, 1), SetResize(0, 1),
+				SetMinimalTextLines(7, WidgetDimensions::unscaled.framerect.Vertical()), SetScrollbar(WID_CTA_SCROLLBAR),
+		EndContainer(),
+		NWidget(NWID_VERTICAL),
+			NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_CTA_SCROLLBAR),
+			NWidget(WWT_RESIZEBOX, Colours::Grey),
+		EndContainer(),
+	EndContainer(),
+};
+
+/**
+ * Window with an overview of the track access grants of a company.
+ */
+struct CompanyTrackAccessWindow : Window
+{
+	mutable std::vector<CompanyTrackAccessLine> list;
+
+	CompanyTrackAccessWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc)
+	{
+		this->InitNested(window_number);
+		this->owner = this->window_number;
+	}
+
+	void OnInit() override
+	{
+		this->UpdateTrackAccessList();
+	}
+
+	void UpdateTrackAccessList()
+	{
+		const Company *c = Company::GetIfValid(this->window_number);
+		this->list = GetCompanyTrackAccessSummary(c);
+		this->GetScrollbar(WID_CTA_SCROLLBAR)->SetCount(std::size(this->list));
+	}
+
+	std::string GetItemText(const CompanyTrackAccessLine &item) const
+	{
+		return GetCompanyTrackAccessLineText(item);
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		switch (widget) {
+			case WID_CTA_CAPTION:
+				return GetString(STR_COMPANY_TRACK_ACCESS_VIEW_CAPTION, this->window_number);
+
+			default:
+				return this->Window::GetWidgetString(widget, stringid);
+		}
+	}
+
+	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override
+	{
+		if (def_height == 0) {
+			/* Try to open the window with the exact required rows, but clamp to a reasonable limit. */
+			int rows = (this->GetWidget<NWidgetBase>(WID_CTA_LIST)->current_y - WidgetDimensions::scaled.framerect.Vertical()) / GetCharacterHeight(FontSize::Normal);
+			int delta = std::min(20, static_cast<int>(std::size(this->list))) - rows;
+			def_height = this->height + delta * GetCharacterHeight(FontSize::Normal);
+		}
+
+		this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget != WID_CTA_LIST) return;
+
+		uint max_width = 0;
+		for (const CompanyTrackAccessLine &item : this->list) {
+			max_width = std::max(max_width, GetStringBoundingBox(this->GetItemText(item)).width);
+		}
+		size.width = std::max(size.width, max_width) + WidgetDimensions::scaled.framerect.Horizontal();
+		fill.height = resize.height = GetCharacterHeight(FontSize::Normal);
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_CTA_LIST) return;
+
+		const int line_height = GetCharacterHeight(FontSize::Normal);
+		const Rect ir = r.Shrink(WidgetDimensions::scaled.framerect);
+		int y = ir.top;
+
+		auto [first, last] = this->GetScrollbar(WID_CTA_SCROLLBAR)->GetVisibleRangeIterators(this->list);
+		for (auto it = first; it != last; ++it) {
+			const TextColour colour = (it->type == CompanyTrackAccessLineType::Header || it->type == CompanyTrackAccessLineType::Note) ? TextColour::Orange : TextColour::White;
+			DrawString(ir.left, ir.right, y, GetItemText(*it), colour);
+			y += line_height;
+		}
+	}
+
+	const IntervalTimer<TimerWindow> redraw_interval = {std::chrono::seconds(1), [this](auto) {
+		this->UpdateTrackAccessList();
+		this->SetWidgetDirty(WID_CTA_LIST);
+	}};
+
+	void OnResize() override
+	{
+		this->GetScrollbar(WID_CTA_SCROLLBAR)->SetCapacityFromWidget(this, WID_CTA_LIST, WidgetDimensions::scaled.framerect.top);
+	}
+
+	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
+	{
+		if (!gui_scope) return;
+
+		this->ReInit();
+	}
+};
+
+/** Window definition for the company track access overview window. */
+static WindowDesc _company_track_access_desc(
+	WindowPosition::Automatic, "company_track_access", 0, 0,
+	WindowClass::CompanyTrackAccess, WindowClass::None,
+	{},
+	_nested_company_track_access_widgets
+);
+
+/**
+ * Open the track access overview window of a company.
+ * @param company Company to show track access of.
+ */
+static void ShowCompanyTrackAccess(CompanyID company)
+{
+	if (!Company::IsValidID(company)) return;
+	AllocateWindowDescFront<CompanyTrackAccessWindow>(_company_track_access_desc, company);
+}
+
+/** Remove non-printable characters from text for stable console log output. */
+static std::string CleanTrackAccessUiText(std::string_view text)
+{
+	std::string result;
+	result.reserve(text.size());
+	bool space = false;
+	for (unsigned char c : text) {
+		if (c == ' ' || c == '\r' || c == '\n' || c == '\t') {
+			space = true;
+		} else if (c >= 0x20 && c != 0x7f) {
+			if (space && !result.empty()) result.push_back(' ');
+			space = false;
+			result.push_back(static_cast<char>(c));
+		}
+	}
+	return result;
+}
+
+/**
+ * Print the caption, scroll state and visible rows of an open track access window.
+ * Test hook for the track access window regression.
+ * @param company Company window number to dump.
+ */
+void DumpCompanyTrackAccessWindow(CompanyID company)
+{
+	Window *w = FindWindowById(WindowClass::CompanyTrackAccess, company);
+	if (w == nullptr) {
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: none");
+		return;
+	}
+	/* Flush scheduled invalidations so the dump shows what the next redraw draws. */
+	w->ProcessScheduledInvalidations();
+	const CompanyTrackAccessWindow *tw = static_cast<const CompanyTrackAccessWindow *>(w);
+	const Scrollbar *sb = w->GetScrollbar(WID_CTA_SCROLLBAR);
+	IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: company={} caption=\"{}\" count={} capacity={} position={}",
+		company.base(), CleanTrackAccessUiText(w->GetWidgetString(WID_CTA_CAPTION, STR_NULL)), sb->GetCount(), sb->GetCapacity(), sb->GetPosition());
+	auto [first, last] = sb->GetVisibleRangeIterators(tw->list);
+	for (auto it = first; it != last; ++it) {
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI_ROW: {}", CleanTrackAccessUiText(tw->GetItemText(*it)));
+	}
+}
+
+/**
+ * Scroll an open track access window to the top or the bottom.
+ * Test hook for the track access window regression.
+ * @param company Company window number to scroll.
+ * @param bottom True to scroll to the bottom, false to scroll to the top.
+ */
+void ScrollCompanyTrackAccessWindow(CompanyID company, bool bottom)
+{
+	Window *w = FindWindowById(WindowClass::CompanyTrackAccess, company);
+	if (w == nullptr) {
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: none");
+		return;
+	}
+	w->ProcessScheduledInvalidations();
+	Scrollbar *sb = w->GetScrollbar(WID_CTA_SCROLLBAR);
+	sb->SetPosition(bottom ? sb->GetCount() : 0);
+	w->SetWidgetDirty(WID_CTA_LIST);
+	IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: scrolled company={} position={}", company.base(), sb->GetPosition());
+}
+
 static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_CLOSEBOX, Colours::Grey),
@@ -1942,6 +2142,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_TRACK_ACCESS),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_TRACK_ACCESS), SetStringTip(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT, STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP),
 						EndContainer(),
+						NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_TRACK_ACCESS_VIEW), SetStringTip(STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_BUTTON, STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_TOOLTIP),
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_MULTIPLAYER),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_COMPANY_JOIN), SetStringTip(STR_COMPANY_VIEW_JOIN, STR_COMPANY_VIEW_JOIN_TOOLTIP),
 						EndContainer(),
@@ -2185,6 +2386,7 @@ struct CompanyWindow : Window
 			case WID_C_VIEW_INFRASTRUCTURE:
 			case WID_C_GIVE_MONEY:
 			case WID_C_TRACK_ACCESS:
+			case WID_C_TRACK_ACCESS_VIEW:
 			case WID_C_BUY_SHARE:
 			case WID_C_SELL_SHARE:
 			case WID_C_ACT_AS_COMPANY:
@@ -2197,6 +2399,7 @@ struct CompanyWindow : Window
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_GIVE_MONEY_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_BUY_SHARE_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_SELL_SHARE_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_PERFORM_ACTIONS).width);
@@ -2407,6 +2610,10 @@ struct CompanyWindow : Window
 				Command<Commands::SetTrackAccess>::Post(STR_ERROR_CAN_T_SET_TRACK_ACCESS, this->window_number, !granted);
 				break;
 			}
+
+			case WID_C_TRACK_ACCESS_VIEW:
+				ShowCompanyTrackAccess(this->window_number);
+				break;
 
 			case WID_C_HOSTILE_TAKEOVER:
 				ShowBuyCompanyDialog(this->window_number, true);

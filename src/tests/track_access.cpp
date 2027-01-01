@@ -15,6 +15,8 @@
 #include "../company_base.h"
 #include "../company_cmd.h"
 #include "../company_func.h"
+#include "../economy_func.h"
+#include "../openttd.h"
 #include "../core/pool_type.hpp"
 #include "../direction_type.h"
 #include "../map_func.h"
@@ -43,16 +45,32 @@ public:
 	CompanyID old_current_company = _current_company;
 	CompanyID old_local_company = _local_company;
 	RailTypes old_compatible_railtypes = _railtypes[RAILTYPE_RAIL].compatible_railtypes;
+	bool old_track_access = _settings_game.economy.track_access;
+	bool old_company_shares = _settings_game.economy.company_shares;
+	GameMode old_game_mode = _game_mode;
+	uint old_tick_index = _cur_company_tick_index;
+	TimerGameEconomy::Month old_economy_month = TimerGameEconomy::month;
+	int old_economy_fluct = _economy.fluct;
+	uint8_t old_difficulty_economy = _settings_game.difficulty.economy;
 	Company *owner = nullptr;
 	Company *renter = nullptr;
+	Company *other = nullptr;
 
 	~TrackAccessTestCleanup()
 	{
 		_vehicle_pool.CleanPool();
 		ResetVehicleHash();
+		delete this->other;
 		delete this->renter;
 		delete this->owner;
 		_railtypes[RAILTYPE_RAIL].compatible_railtypes = this->old_compatible_railtypes;
+		_settings_game.economy.track_access = this->old_track_access;
+		_settings_game.economy.company_shares = this->old_company_shares;
+		_game_mode = this->old_game_mode;
+		_cur_company_tick_index = this->old_tick_index;
+		TimerGameEconomy::month = this->old_economy_month;
+		_economy.fluct = this->old_economy_fluct;
+		_settings_game.difficulty.economy = this->old_difficulty_economy;
 		_current_company = this->old_current_company;
 		_local_company = this->old_local_company;
 	}
@@ -69,6 +87,23 @@ void InitTrackAccessRevokeTest(TrackAccessTestCleanup &cleanup)
 	REQUIRE(cleanup.renter != nullptr);
 	cleanup.owner->track_access.Set(TRACK_ACCESS_TEST_RENTER);
 	cleanup.renter->track_access_by.Set(TRACK_ACCESS_TEST_OWNER);
+	_current_company = TRACK_ACCESS_TEST_OWNER;
+	_local_company = TRACK_ACCESS_TEST_OWNER;
+}
+
+/** Set up companies and an empty track access state for a grant test. */
+void InitTrackAccessTest(TrackAccessTestCleanup &cleanup)
+{
+	Map::Allocate(64, 64);
+	_railtypes[RAILTYPE_RAIL].compatible_railtypes.Set(RAILTYPE_RAIL);
+	cleanup.owner = Company::CreateAtIndex(TRACK_ACCESS_TEST_OWNER, StringID{}, false);
+	cleanup.renter = Company::CreateAtIndex(TRACK_ACCESS_TEST_RENTER, StringID{}, false);
+	cleanup.other = Company::CreateAtIndex(CompanyID{2}, StringID{}, false);
+	REQUIRE(cleanup.owner != nullptr);
+	REQUIRE(cleanup.renter != nullptr);
+	REQUIRE(cleanup.other != nullptr);
+	_settings_game.economy.track_access = true;
+	_settings_game.economy.company_shares = true;
 	_current_company = TRACK_ACCESS_TEST_OWNER;
 	_local_company = TRACK_ACCESS_TEST_OWNER;
 }
@@ -181,4 +216,147 @@ TEST_CASE("TrackAccess - buyout grant transfer")
 		CHECK_FALSE(grants.granted_to[B.base()].Test(A));
 		CHECK_FALSE(grants.granted_by[B.base()].Test(C));
 	}
+}
+
+TEST_CASE("TrackAccess - grant and revoke updates both companies")
+{
+	TrackAccessTestCleanup cleanup;
+	InitTrackAccessTest(cleanup);
+
+	CHECK_FALSE(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
+	CHECK_FALSE(cleanup.renter->track_access_by.Test(TRACK_ACCESS_TEST_OWNER));
+
+	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, true);
+	REQUIRE(result.Succeeded());
+	CHECK(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
+	CHECK(cleanup.renter->track_access_by.Test(TRACK_ACCESS_TEST_OWNER));
+
+	/* Revoking clears the grant on both sides. */
+	result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, false);
+	REQUIRE(result.Succeeded());
+	CHECK_FALSE(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
+	CHECK_FALSE(cleanup.renter->track_access_by.Test(TRACK_ACCESS_TEST_OWNER));
+
+	/* A company cannot grant access to itself. */
+	result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_OWNER, true);
+	CHECK(result.Failed());
+}
+
+TEST_CASE("TrackAccess - disabled setting blocks grants and existing access")
+{
+	TrackAccessTestCleanup cleanup;
+	InitTrackAccessTest(cleanup);
+
+	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, true);
+	REQUIRE(result.Succeeded());
+	CHECK(CanCompanyUseRailTile(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_RENTER));
+	CHECK(RailOwnersShareSignalBlock(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_RENTER));
+
+	_settings_game.economy.track_access = false;
+
+	/* Existing grants have no effect while the setting is off. */
+	CHECK_FALSE(CanCompanyUseRailTile(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_RENTER));
+	CHECK(CanCompanyUseRailTile(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_OWNER));
+	CHECK_FALSE(RailOwnersShareSignalBlock(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_RENTER));
+	CHECK(RailOwnersShareSignalBlock(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_OWNER));
+
+	/* New grants are blocked while the setting is off. */
+	result = CmdSetTrackAccess(DoCommandFlag::Execute, CompanyID{2}, true);
+	CHECK(result.Failed());
+	CHECK(result.GetErrorMessage() == STR_ERROR_TRACK_ACCESS_DISABLED);
+	CHECK_FALSE(cleanup.owner->track_access.Test(CompanyID{2}));
+
+	/* Revoking an old grant is still allowed while the setting is off. */
+	result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, false);
+	REQUIRE(result.Succeeded());
+	CHECK_FALSE(cleanup.owner->track_access.Test(TRACK_ACCESS_TEST_RENTER));
+
+	/* Turning the setting on makes access work again. */
+	_settings_game.economy.track_access = true;
+	result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, true);
+	REQUIRE(result.Succeeded());
+	CHECK(CanCompanyUseRailTile(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_RENTER));
+	CHECK(RailOwnersShareSignalBlock(TRACK_ACCESS_TEST_OWNER, TRACK_ACCESS_TEST_RENTER));
+}
+
+TEST_CASE("TrackAccess - summary lists companies, rents and disabled note")
+{
+	TrackAccessTestCleanup cleanup;
+	InitTrackAccessTest(cleanup);
+
+	/* No grants: both sections are empty and no rent is due. */
+	std::vector<CompanyTrackAccessLine> lines = GetCompanyTrackAccessSummary(cleanup.owner);
+	REQUIRE(lines.size() == 6);
+	CHECK(lines[0].type == CompanyTrackAccessLineType::Header);
+	CHECK(lines[0].string == STR_COMPANY_TRACK_ACCESS_VIEW_ALLOWED_SECT);
+	CHECK(lines[1].type == CompanyTrackAccessLineType::None);
+	CHECK(lines[1].string == STR_COMPANY_TRACK_ACCESS_VIEW_NONE);
+	CHECK(lines[2].type == CompanyTrackAccessLineType::Header);
+	CHECK(lines[2].string == STR_COMPANY_TRACK_ACCESS_VIEW_USES_SECT);
+	CHECK(lines[3].type == CompanyTrackAccessLineType::None);
+	CHECK(lines[4].string == STR_COMPANY_TRACK_ACCESS_VIEW_RENT_RECEIVED);
+	CHECK(lines[4].money == 0);
+	CHECK(lines[5].string == STR_COMPANY_TRACK_ACCESS_VIEW_RENT_PAID);
+	CHECK(lines[5].money == 0);
+
+	/* The owner allows the renter and may use the track of the other company. */
+	cleanup.owner->track_access.Set(TRACK_ACCESS_TEST_RENTER);
+	cleanup.renter->track_access_by.Set(TRACK_ACCESS_TEST_OWNER);
+	cleanup.owner->track_access_by.Set(CompanyID{2});
+	cleanup.other->track_access.Set(TRACK_ACCESS_TEST_OWNER);
+	lines = GetCompanyTrackAccessSummary(cleanup.owner);
+	REQUIRE(lines.size() == 6);
+	CHECK(lines[1].type == CompanyTrackAccessLineType::Company);
+	CHECK(lines[1].company == TRACK_ACCESS_TEST_RENTER);
+	CHECK(lines[3].type == CompanyTrackAccessLineType::Company);
+	CHECK(lines[3].company == CompanyID{2});
+	CHECK(lines[4].money == TRACK_ACCESS_MONTHLY_RENT);
+	CHECK(lines[5].money == TRACK_ACCESS_MONTHLY_RENT);
+
+	/* With the setting off the grants stay listed, rent is 0 and a note is shown. */
+	_settings_game.economy.track_access = false;
+	lines = GetCompanyTrackAccessSummary(cleanup.owner);
+	REQUIRE(lines.size() == 7);
+	CHECK(lines[1].company == TRACK_ACCESS_TEST_RENTER);
+	CHECK(lines[3].company == CompanyID{2});
+	CHECK(lines[4].money == 0);
+	CHECK(lines[5].money == 0);
+	CHECK(lines[6].type == CompanyTrackAccessLineType::Note);
+	CHECK(lines[6].string == STR_COMPANY_TRACK_ACCESS_VIEW_DISABLED);
+
+	/* A null company gives no lines. */
+	CHECK(GetCompanyTrackAccessSummary(nullptr).empty());
+}
+
+TEST_CASE("TrackAccess - monthly economy tick pays rent only when setting is on")
+{
+	TrackAccessTestCleanup cleanup;
+	InitTrackAccessTest(cleanup);
+
+	CommandCost result = CmdSetTrackAccess(DoCommandFlag::Execute, TRACK_ACCESS_TEST_RENTER, true);
+	REQUIRE(result.Succeeded());
+	cleanup.owner->money = 100000;
+	cleanup.renter->money = 100000;
+	_game_mode = GameMode::Normal;
+	TimerGameEconomy::month = 1; // Skip the quarterly company statistics update.
+	_settings_game.difficulty.economy = 0;
+	_economy.fluct = 1; // Avoid recession news during the monthly callback.
+
+	EconomyCompaniesMonthly();
+	CHECK(cleanup.owner->money == 100000 + TRACK_ACCESS_MONTHLY_RENT);
+	CHECK(cleanup.renter->money == 100000 - TRACK_ACCESS_MONTHLY_RENT);
+
+	/* No rent is paid while the setting is off. */
+	_settings_game.economy.track_access = false;
+	cleanup.owner->money = 100000;
+	cleanup.renter->money = 100000;
+	EconomyCompaniesMonthly();
+	CHECK(cleanup.owner->money == 100000);
+	CHECK(cleanup.renter->money == 100000);
+
+	/* Rent starts again when the setting is turned on. */
+	_settings_game.economy.track_access = true;
+	EconomyCompaniesMonthly();
+	CHECK(cleanup.owner->money == 100000 + TRACK_ACCESS_MONTHLY_RENT);
+	CHECK(cleanup.renter->money == 100000 - TRACK_ACCESS_MONTHLY_RENT);
 }

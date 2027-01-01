@@ -617,6 +617,12 @@ enum class WindowClass : uint16_t {
 
 
 	/**
+	 * Company track access overview; %Window numbers:
+	 *   - #CompanyID = #CompanyTrackAccessWidgets
+	 */
+	CompanyTrackAccess,
+
+	/**
 	 * Buyout company (merger); %Window numbers:
 	 *   - #CompanyID = #BuyCompanyWidgets
 	 */

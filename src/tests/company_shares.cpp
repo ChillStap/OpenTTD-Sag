@@ -976,3 +976,181 @@ TEST_CASE("Company shares - turning the setting off stops acting")
 	CHECK(_local_company == SHARE_TEST_HOME);
 	CHECK(_current_company == SHARE_TEST_HOME);
 }
+
+TEST_CASE("Company shares - AI defense starts at near control threshold")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.home->is_ai = true;
+	cleanup.target->is_ai = true;
+	cleanup.home->money = 1000000;
+	cleanup.target->money = 1000;
+
+	/* 24 shares in the AI company do not trigger a buyback. */
+	OwnShares(cleanup.home, SHARE_TEST_TARGET, COMPANY_NEAR_CONTROL_SHARES - 1);
+	AIShareDecision decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Buy);
+	CHECK(decision.target == SHARE_TEST_TARGET);
+	CHECK(decision.count == 25);
+
+	/* 25 shares in the AI company trigger a buyback of its own unowned shares. */
+	OwnShares(cleanup.home, SHARE_TEST_TARGET, COMPANY_NEAR_CONTROL_SHARES);
+	decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Buy);
+	CHECK(decision.target == SHARE_TEST_HOME);
+	CHECK(decision.count == 25);
+}
+
+TEST_CASE("Company shares - AI stops at control and skips controlled targets")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.other = Company::CreateAtIndex(SHARE_TEST_OTHER, StringID{}, false);
+	REQUIRE(cleanup.other != nullptr);
+	cleanup.home->is_ai = true;
+	cleanup.target->is_ai = true;
+	cleanup.other->is_ai = true;
+	cleanup.home->money = 1000000;
+	cleanup.target->money = 1000;
+	cleanup.other->money = 1000;
+
+	/* With 50 shares in an AI company the AI buys only the last share to reach control. */
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES - 1);
+	AIShareDecision decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Buy);
+	CHECK(decision.target == SHARE_TEST_TARGET);
+	CHECK(decision.count == 1);
+
+	/* A target controlled through shares is skipped in favour of another company. */
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES);
+	decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::Buy);
+	CHECK(decision.target == SHARE_TEST_OTHER);
+	CHECK(decision.count == 25);
+
+	/* With every other company controlled, the AI has no share trade to make. */
+	OwnShares(cleanup.other, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES);
+	decision = DecideAIShareTrade(cleanup.home);
+	CHECK(decision.action == AIShareAction::None);
+}
+
+TEST_CASE("Company shares - takeover moves control shares and removal frees control")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.other = Company::CreateAtIndex(SHARE_TEST_OTHER, StringID{}, false);
+	REQUIRE(cleanup.other != nullptr);
+
+	/* The taken-over company controls another company; the buyer takes over that control. */
+	OwnShares(cleanup.other, SHARE_TEST_TARGET, COMPANY_CONTROL_SHARES);
+	CHECK(DoesCompanyControl(SHARE_TEST_TARGET, SHARE_TEST_OTHER));
+	ChangeOwnershipOfCompanyItems(SHARE_TEST_TARGET, SHARE_TEST_HOME);
+	CHECK(GetAmountOwnedBy(cleanup.other, SHARE_TEST_TARGET) == 0);
+	CHECK(GetAmountOwnedBy(cleanup.other, SHARE_TEST_HOME) == COMPANY_CONTROL_SHARES);
+	CHECK(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_OTHER));
+	CHECK(GetControllingCompany(SHARE_TEST_OTHER) == SHARE_TEST_HOME);
+}
+
+TEST_CASE("Company shares - removing the controller releases control for other buyers")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+	cleanup.other = Company::CreateAtIndex(SHARE_TEST_OTHER, StringID{}, false);
+	REQUIRE(cleanup.other != nullptr);
+	OwnShares(cleanup.target, SHARE_TEST_HOME, COMPANY_CONTROL_SHARES);
+	CHECK(GetControllingCompany(SHARE_TEST_TARGET) == SHARE_TEST_HOME);
+
+	/* Removing the controller makes its shares unowned and frees control. */
+	delete cleanup.home;
+	cleanup.home = nullptr;
+	CHECK(GetAmountOwnedBy(cleanup.target, INVALID_OWNER) == MAX_COMPANY_SHARES);
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == 0);
+	CHECK(GetControllingCompany(SHARE_TEST_TARGET) == INVALID_OWNER);
+
+	/* Another company can then buy control of the target. */
+	cleanup.other->money = 1000000;
+	cleanup.target->money = 1000;
+	_current_company = SHARE_TEST_OTHER;
+	_local_company = SHARE_TEST_OTHER;
+	CommandCost result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, COMPANY_CONTROL_SHARES);
+	REQUIRE(result.Succeeded());
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_OTHER) == COMPANY_CONTROL_SHARES);
+	CHECK(DoesCompanyControl(SHARE_TEST_OTHER, SHARE_TEST_TARGET));
+	CHECK(GetControllingCompany(SHARE_TEST_TARGET) == SHARE_TEST_OTHER);
+}
+
+TEST_CASE("Company shares - setting off keeps share records and trades work again when turned on")
+{
+	CompanySharesTestCleanup cleanup;
+	InitShareTest(cleanup);
+
+	/* Buy shares and pay a dividend, so every share record has a value. */
+	CommandCost result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, COMPANY_CONTROL_SHARES);
+	REQUIRE(result.Succeeded());
+	const Money per_share = CalculateShareDividend(cleanup.target);
+	CHECK(PayShareDividends(cleanup.target) == per_share * COMPANY_CONTROL_SHARES);
+	REQUIRE(StartActingAsCompany(SHARE_TEST_TARGET));
+
+	const auto saved_owners = cleanup.target->share_owners;
+	const Money saved_capital = cleanup.target->share_capital;
+	const Money saved_target_trading = cleanup.target->share_trading[0];
+	const Money saved_target_dividends = cleanup.target->share_dividends[0];
+	const Money saved_home_trading = cleanup.home->share_trading[0];
+	const Money saved_home_dividends = cleanup.home->share_dividends[0];
+	const Money saved_target_money = cleanup.target->money;
+	const Money saved_home_money = cleanup.home->money;
+
+	_settings_game.economy.company_shares = false;
+
+	/* Control has no effect while the setting is off. */
+	CHECK_FALSE(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_TARGET));
+	CHECK(GetControllingCompany(SHARE_TEST_TARGET) == INVALID_OWNER);
+
+	/* Acting stops at the next game tick and cannot start. */
+	OnTick_Companies();
+	CHECK_FALSE(IsActingAsOtherCompany());
+	CHECK(_local_company == SHARE_TEST_HOME);
+	CHECK(_current_company == SHARE_TEST_HOME);
+	CHECK_FALSE(StartActingAsCompany(SHARE_TEST_TARGET));
+
+	/* Buying and selling fail and change no share record or money. */
+	result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 1);
+	CHECK(result.Failed());
+	CHECK(result.GetErrorMessage() == STR_ERROR_COMPANY_SHARES_DISABLED);
+	result = CmdSellShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 1);
+	CHECK(result.Failed());
+	CHECK(result.GetErrorMessage() == STR_ERROR_COMPANY_SHARES_DISABLED);
+	CHECK(PayShareDividends(cleanup.target) == 0);
+
+	CHECK(cleanup.target->share_owners == saved_owners);
+	CHECK(cleanup.target->share_capital == saved_capital);
+	CHECK(cleanup.target->share_trading[0] == saved_target_trading);
+	CHECK(cleanup.target->share_dividends[0] == saved_target_dividends);
+	CHECK(cleanup.home->share_trading[0] == saved_home_trading);
+	CHECK(cleanup.home->share_dividends[0] == saved_home_dividends);
+	CHECK(cleanup.target->money == saved_target_money);
+	CHECK(cleanup.home->money == saved_home_money);
+
+	/* Turning the setting on again makes the same records work. */
+	_settings_game.economy.company_shares = true;
+	CHECK(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_TARGET));
+	CHECK(GetControllingCompany(SHARE_TEST_TARGET) == SHARE_TEST_HOME);
+	REQUIRE(StartActingAsCompany(SHARE_TEST_TARGET));
+	CHECK(IsActingAsOtherCompany());
+	StopActingAsCompany();
+	CHECK(_local_company == SHARE_TEST_HOME);
+
+	const Money price = CalculateSharePrice(cleanup.target);
+	result = CmdSellShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 1);
+	REQUIRE(result.Succeeded());
+	CHECK(result.GetCost() == -price);
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == COMPANY_CONTROL_SHARES - 1);
+	CHECK(cleanup.target->share_capital == saved_capital - price);
+
+	result = CmdBuyShareInCompany(DoCommandFlag::Execute, SHARE_TEST_TARGET, 1);
+	REQUIRE(result.Succeeded());
+	CHECK(result.GetCost() == price);
+	CHECK(GetAmountOwnedBy(cleanup.target, SHARE_TEST_HOME) == COMPANY_CONTROL_SHARES);
+	CHECK(cleanup.target->share_capital == saved_capital);
+	CHECK(DoesCompanyControl(SHARE_TEST_HOME, SHARE_TEST_TARGET));
+}

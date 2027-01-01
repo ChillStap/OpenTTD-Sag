@@ -299,7 +299,7 @@ file(WRITE "${WORK_ROOT}/cli/scripts/d8.scr"
     "script c_d8.log\ndump_shares\nshare_ui dump\nshare_ui yes\nshare_ui dump\ndump_shares\nshare_ui no\nshare_ui dump\ndump_shares\nschedule on-next-calendar-month scripts/month1.scr\nscript\n")
 file(WRITE "${WORK_ROOT}/cli/scripts/month1.scr" "schedule on-next-calendar-month scripts/step2.scr\n")
 file(WRITE "${WORK_ROOT}/cli/scripts/step2.scr"
-    "script c_step2.log\ndump_shares\nact_as 2 force\nbuy_shares 4 1\nschedule in-ticks 30 scripts/post1.scr\nscript\n")
+    "script c_step2.log\ndump_shares\nact_as 2 force\nsay \"CS: chat rejection test\"\nbuy_shares 4 1\nschedule in-ticks 30 scripts/post1.scr\nscript\n")
 file(WRITE "${WORK_ROOT}/cli/scripts/post1.scr"
     "script c_post1.log\nstop_acting\ndump_shares\nshare_ui click 3 buy\nshare_ui dump\nschedule in-ticks 15 scripts/post2.scr\nscript\n")
 file(WRITE "${WORK_ROOT}/cli/scripts/post2.scr"
@@ -445,6 +445,20 @@ else()
     endforeach()
     if(NOT chat_ok)
         string(APPEND errors "Server chat log does not use the controlled company identity '${president_name}'\n")
+    endif()
+
+    # A client that does not control the company it acts as must chat as its own client identity.
+    string(REGEX MATCHALL "[^\r\n]*CS: chat rejection test[^\r\n]*" reject_chat_lines "${server_log}")
+    set(reject_chat_ok FALSE)
+    foreach(line IN LISTS reject_chat_lines)
+        string(FIND "${line}" "ShareClient1" client_pos)
+        string(FIND "${line}" "${president_name}" name_pos)
+        if(NOT client_pos EQUAL -1 AND name_pos EQUAL -1)
+            set(reject_chat_ok TRUE)
+        endif()
+    endforeach()
+    if(NOT reject_chat_ok)
+        string(APPEND errors "Server chat log does not fall back to the client identity for a rejected acting chat\n")
     endif()
 endif()
 

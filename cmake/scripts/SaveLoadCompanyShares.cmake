@@ -88,6 +88,63 @@ expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_CONTROL: company=1 controll
 expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_FINANCE: company=1 trading=-51 dividends=51" "loaded new save")
 expect_text("${WORK_ROOT}/verify/verify.log" "SHARES_FINANCE: company=3 trading=51 dividends=-51" "loaded new save")
 
+# Load the new save with the setting off. Share records stay, but have no effect.
+file(MAKE_DIRECTORY
+    "${WORK_ROOT}/off/scripts"
+    "${WORK_ROOT}/resume/scripts"
+)
+foreach(dir off resume)
+    file(MAKE_DIRECTORY "${WORK_ROOT}/${dir}/game/gs")
+    copy_fixture("${INFO_NUT}" "${WORK_ROOT}/${dir}/game/gs/info.nut")
+    copy_fixture("${PREPARE_NUT}" "${WORK_ROOT}/${dir}/game/gs/main.nut")
+    file(WRITE "${WORK_ROOT}/${dir}/openttd.cfg" "[gui]\nautosave_on_exit = false\n")
+endforeach()
+copy_fixture("${WORK_ROOT}/prep/save/autosave/exit.sav" "${WORK_ROOT}/off/fixture.sav")
+
+# Turn the setting off, check that trades fail, and save while it is off.
+file(WRITE "${WORK_ROOT}/off/openttd.cfg" "[gui]\nautosave_on_exit = true\n")
+file(WRITE "${WORK_ROOT}/off/scripts/game_start.scr"
+    "script off.log\nsetting economy.company_shares false\nsetting economy.company_shares\ndump_shares\nbuy_shares 2 1\nsell_shares 2 1\nschedule in-ticks 50 scripts/after.scr\nscript\n")
+file(WRITE "${WORK_ROOT}/off/scripts/after.scr"
+    "script off_after.log\ndump_shares\nact_as 2\nexit\n")
+run_openttd("${WORK_ROOT}/off" 1000)
+expect_text("${WORK_ROOT}/off/off.log" "Current value for 'economy.company_shares' is 'false'" "setting off")
+expect_text("${WORK_ROOT}/off/off.log" "SHARES: company=1 unowned=24 price=1" "setting off")
+expect_text("${WORK_ROOT}/off/off.log" "SHARES_CAPITAL: company=1 capital=51" "setting off")
+expect_text("${WORK_ROOT}/off/off.log" "SHARES_OWNER: company=1 owner=3 count=51" "setting off")
+expect_text("${WORK_ROOT}/off/off.log" "SHARES_CONTROL: company=1 controller=-1" "setting off")
+expect_text("${WORK_ROOT}/off/off.log" "SHARES_FINANCE: company=1 trading=-51 dividends=51" "setting off")
+expect_text("${WORK_ROOT}/off/off.log" "SHARES_FINANCE: company=3 trading=51 dividends=-51" "setting off")
+expect_text("${WORK_ROOT}/off/off_after.log" "SHARES: company=1 unowned=24 price=1" "failed trades while setting off")
+expect_text("${WORK_ROOT}/off/off_after.log" "SHARES_CAPITAL: company=1 capital=51" "failed trades while setting off")
+expect_text("${WORK_ROOT}/off/off_after.log" "SHARES_OWNER: company=1 owner=3 count=51" "failed trades while setting off")
+expect_text("${WORK_ROOT}/off/off_after.log" "SHARES_CONTROL: company=1 controller=-1" "failed trades while setting off")
+expect_text("${WORK_ROOT}/off/off_after.log" "Cannot act as company #2: you do not control it." "acting blocked while setting off")
+if(NOT EXISTS "${WORK_ROOT}/off/save/autosave/exit.sav")
+    message(FATAL_ERROR "Save with the setting off was not written")
+endif()
+
+# Load the save that was written with the setting off, then turn the setting on.
+copy_fixture("${WORK_ROOT}/off/save/autosave/exit.sav" "${WORK_ROOT}/resume/fixture.sav")
+file(WRITE "${WORK_ROOT}/resume/scripts/game_start.scr"
+    "script resume.log\nsetting economy.company_shares\ndump_shares\nsetting economy.company_shares true\nsetting economy.company_shares\ndump_shares\nact_as 2\nstop_acting\nsell_shares 2 1\nschedule in-ticks 50 scripts/after.scr\nscript\n")
+file(WRITE "${WORK_ROOT}/resume/scripts/after.scr"
+    "script resume_after.log\ndump_shares\nexit\n")
+run_openttd("${WORK_ROOT}/resume" 1000)
+expect_text("${WORK_ROOT}/resume/resume.log" "Current value for 'economy.company_shares' is 'false'" "loaded save with setting off")
+expect_text("${WORK_ROOT}/resume/resume.log" "SHARES_OWNER: company=1 owner=3 count=51" "loaded save with setting off")
+expect_text("${WORK_ROOT}/resume/resume.log" "SHARES_CAPITAL: company=1 capital=51" "loaded save with setting off")
+expect_text("${WORK_ROOT}/resume/resume.log" "SHARES_CONTROL: company=1 controller=-1" "loaded save with setting off")
+expect_text("${WORK_ROOT}/resume/resume.log" "Current value for 'economy.company_shares' is 'true'" "setting on after load")
+expect_text("${WORK_ROOT}/resume/resume.log" "SHARES_CONTROL: company=1 controller=3" "setting on after load")
+expect_text("${WORK_ROOT}/resume/resume.log" "Now acting as company #2." "acting after setting on")
+expect_text("${WORK_ROOT}/resume/resume_after.log" "SHARES: company=1 unowned=25" "trade after setting on")
+expect_text("${WORK_ROOT}/resume/resume_after.log" "SHARES_CAPITAL: company=1 capital=50" "trade after setting on")
+expect_text("${WORK_ROOT}/resume/resume_after.log" "SHARES_OWNER: company=1 owner=3 count=50" "trade after setting on")
+expect_text("${WORK_ROOT}/resume/resume_after.log" "SHARES_CONTROL: company=1 controller=-1" "trade after setting on")
+expect_text("${WORK_ROOT}/resume/resume_after.log" "SHARES_FINANCE: company=1 trading=-50 dividends=51" "trade after setting on")
+expect_text("${WORK_ROOT}/resume/resume_after.log" "SHARES_FINANCE: company=3 trading=50 dividends=-51" "trade after setting on")
+
 # Load the old-format save without share data. All shares must be unowned.
 file(WRITE "${WORK_ROOT}/old/scripts/game_start.scr" "script old.log\ndump_shares\nscript\n")
 run_openttd("${WORK_ROOT}/old" 100)

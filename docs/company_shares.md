@@ -1,6 +1,6 @@
 # Company shares
 
-Last updated:    2026-12-30
+Last updated:    2027-01-01
 
 Company shares let companies buy and sell ownership in each other. A majority owner controls the company through shares.
 
@@ -88,9 +88,28 @@ Every method returns 0, `false`, or `COMPANY_INVALID` when a company is invalid.
 
 Share owners are saved per company as one byte per share. The net cash from share sales and the yearly share trading and share dividend amounts are saved with the company. Saves from before the share format load with all shares unowned, no share capital and no share finance history.
 
-Share trades use the normal command system. On a network server the server checks that a client controls the company it acts as. Share control does not depend on the client; it is stored with the company.
+Share trades use the normal command system. On a network server the server checks that a client controls the company it acts as. A chat message from a client that does not control that company is shown as from the client's own company. Share control does not depend on the client; it is stored with the company.
 
-## 8.0) Company window
+## 8.0) Track access
+
+The setting `economy.track_access` turns track access on or off. It is off by default and can be changed in the Settings window under Economy. When the setting is off, companies cannot grant new access. Existing grants stay in the save game and stay listed in the track access window, but they have no effect: trains cannot use the other company's track and no rent is paid. The grants work again when the setting is turned on.
+
+The track access window shows the grants of a company. Open it with the Track access button in the company window. It shows:
+
+- The companies allowed on this company's track.
+- The track owners this company may use.
+- The monthly rent received and paid, which is the grant count times 1,000. The rent is 0 while the setting is off.
+- A note when track access is turned off in the settings.
+
+The window refreshes when access is granted or revoked, when the company is renamed, when the setting changes, after a takeover and when another company is removed.
+
+A company grants or revokes access to its own track in the company window of the other company. A grant can only be revoked when the other company has no train or reservation on the track and no train may still enter it. Every economy month, each grant pays 1,000 from the renter to the track owner.
+
+When a company that gave track access is taken over, its grants move to the buyer, except a grant to the buyer itself. Grants that the taken-over company received end. When a company is removed, all grants that involve it end.
+
+For tests, the console command `track_access_ui click <company-id> view|toggle`, `track_access_ui dump <company-id>` and `track_access_ui scroll <company-id> top|bottom` opens the window, clicks its buttons, scrolls it and prints its caption, scroll state and visible rows. It is available in debug builds, and in release builds only when the `OPENTTD_TEST_TRACK_ACCESS_UI=1` environment variable is set.
+
+## 9.0) Company window
 
 - The share summary shows the control threshold, your shares, the controller, all other share owners with their share counts, the price, the next trade costs and the unowned shares.
 - Buy and Sell buttons trade 5 shares by default. Hold Ctrl for 1 share, or Shift for the maximum number of shares (all unowned shares to buy, or all your shares to sell).

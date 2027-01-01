@@ -2336,6 +2336,79 @@ static bool ConShareUi(std::span<std::string_view> argv)
 	return true;
 }
 
+/** Test hook for the track access window: open it, toggle access, scroll and dump its rows. @copydoc IConsoleCmdProc */
+static bool ConTrackAccessUi(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2) {
+		IConsolePrint(CC_HELP, "Test track access window. Usage: 'track_access_ui click <company-id> view|toggle' | 'track_access_ui dump <company-id>' | 'track_access_ui scroll <company-id> top|bottom'.");
+		return true;
+	}
+
+	if (!TestConsoleHookEnabled("OPENTTD_TEST_TRACK_ACCESS_UI")) {
+		IConsolePrint(CC_ERROR, "This command is only available in test builds.");
+		return true;
+	}
+
+	const std::string_view action = argv[1];
+	if (action == "click") {
+		if (argv.size() < 4) {
+			IConsolePrint(CC_HELP, "Usage: 'track_access_ui click <company-id> view|toggle'.");
+			return true;
+		}
+		auto company_id = ParseCompanyID(argv[2]);
+		if (!company_id.has_value() || !Company::IsValidID(*company_id)) {
+			IConsolePrint(CC_ERROR, "Company does not exist.");
+			return true;
+		}
+		const std::string_view button = argv[3];
+		if (button != "view" && button != "toggle") {
+			IConsolePrint(CC_ERROR, "TRACK_ACCESS_UI: action must be view or toggle");
+			return true;
+		}
+
+		Window *w = FindWindowById(WindowClass::Company, *company_id);
+		if (w == nullptr) {
+			ShowCompany(*company_id);
+			w = FindWindowById(WindowClass::Company, *company_id);
+			if (w == nullptr) {
+				IConsolePrint(CC_ERROR, "TRACK_ACCESS_UI: could not open company window");
+				return true;
+			}
+		}
+
+		const WidgetID widget = button == "view" ? WID_C_TRACK_ACCESS_VIEW : WID_C_TRACK_ACCESS;
+		AutoRestoreBackup cur_company(_current_company, _local_company);
+		w->OnClick(Point{}, widget, 1);
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: clicked company={} action={}", company_id->base(), button);
+		return true;
+	}
+
+	if (action == "dump" || action == "scroll") {
+		if (argv.size() < 3) {
+			IConsolePrint(CC_HELP, "Usage: 'track_access_ui dump <company-id>' | 'track_access_ui scroll <company-id> top|bottom'.");
+			return true;
+		}
+		auto company_id = ParseCompanyID(argv[2]);
+		if (!company_id.has_value() || !Company::IsValidID(*company_id)) {
+			IConsolePrint(CC_ERROR, "Company does not exist.");
+			return true;
+		}
+		if (action == "dump") {
+			DumpCompanyTrackAccessWindow(*company_id);
+			return true;
+		}
+		if (argv.size() < 4 || (argv[3] != "top" && argv[3] != "bottom")) {
+			IConsolePrint(CC_ERROR, "TRACK_ACCESS_UI: scroll must be top or bottom");
+			return true;
+		}
+		ScrollCompanyTrackAccessWindow(*company_id, argv[3] == "bottom");
+		return true;
+	}
+
+	IConsolePrint(CC_HELP, "Usage: 'track_access_ui click <company-id> view|toggle' | 'track_access_ui dump <company-id>' | 'track_access_ui scroll <company-id> top|bottom'.");
+	return true;
+}
+
 /** List all companies. @copydoc IConsoleCmdProc */
 static bool ConCompanies(std::span<std::string_view> argv)
 {
@@ -3360,6 +3433,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("sell_shares",             ConSellShares);
 	IConsole::CmdRegister("dump_shares",             ConDumpShares);
 	IConsole::CmdRegister("share_ui",                ConShareUi);
+	IConsole::CmdRegister("track_access_ui",         ConTrackAccessUi);
 	IConsole::AliasRegister("players",               "companies");
 	IConsole::CmdRegister("dump_track_access",       ConDumpTrackAccess);
 

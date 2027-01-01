@@ -1511,7 +1511,7 @@ STR_CONFIG_SETTING_ALLOW_GIVE_MONEY                             :Allow sending m
 STR_CONFIG_SETTING_ALLOW_GIVE_MONEY_HELPTEXT                    :Allow transfer of money between companies in multiplayer mode
 
 STR_CONFIG_SETTING_TRACK_ACCESS                                 :Allow leasing rail track access to other companies: {STRING2}
-STR_CONFIG_SETTING_TRACK_ACCESS_HELPTEXT                        :Allow a company to let other companies run trains on its rail track for a fixed monthly rent
+STR_CONFIG_SETTING_TRACK_ACCESS_HELPTEXT                        :Allow a company to let other companies run trains on its rail track for a fixed monthly rent. When off, new grants are blocked and existing grants have no effect
 
 STR_CONFIG_SETTING_COMPANY_SHARES                               :Allow buying and selling shares in other companies: {STRING2}
 STR_CONFIG_SETTING_COMPANY_SHARES_HELPTEXT                      :Allow companies to buy up to 75% of another company's shares. A majority of shares gives control of the company. Turn off to disable share trading and control in games with AI companies
@@ -4106,6 +4106,8 @@ STR_COMPANY_VIEW_GIVE_MONEY_TOOLTIP                             :{BLACK}Give mon
 STR_COMPANY_VIEW_TRACK_ACCESS_GRANT                             :{BLACK}Grant track access
 STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE                            :{BLACK}Revoke track access
 STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP                           :{BLACK}Allow or stop this company from using your rail track
+STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_BUTTON                       :{BLACK}Track access
+STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_TOOLTIP                      :{BLACK}View who may use this company's track and whose track it may use
 STR_COMPANY_VIEW_SHARES_TITLE                                   :{GOLD}Shares:
 STR_COMPANY_VIEW_SHARES_CONTROL_STATUS                          :{WHITE}Control needs {NUM} shares ({NUM}.{NUM}%)
 STR_COMPANY_VIEW_SHARES_OWNED                                   :{WHITE}You own {NUM} shares
@@ -4171,6 +4173,15 @@ STR_COMPANY_INFRASTRUCTURE_VIEW_STATIONS                        :{WHITE}Station 
 STR_COMPANY_INFRASTRUCTURE_VIEW_AIRPORTS                        :{WHITE}Airports
 STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_YEAR                      :{WHITE}{CURRENCY_LONG}/year
 STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_PERIOD                    :{WHITE}{CURRENCY_LONG}/period
+
+# Company track access window
+STR_COMPANY_TRACK_ACCESS_VIEW_CAPTION                           :{WHITE}Track access of {COMPANY}
+STR_COMPANY_TRACK_ACCESS_VIEW_ALLOWED_SECT                      :{GOLD}Companies allowed on this track:
+STR_COMPANY_TRACK_ACCESS_VIEW_USES_SECT                         :{GOLD}Track this company may use:
+STR_COMPANY_TRACK_ACCESS_VIEW_NONE                              :{WHITE}None
+STR_COMPANY_TRACK_ACCESS_VIEW_RENT_RECEIVED                     :{WHITE}Monthly rent received: {CURRENCY_LONG}
+STR_COMPANY_TRACK_ACCESS_VIEW_RENT_PAID                         :{WHITE}Monthly rent paid: {CURRENCY_LONG}
+STR_COMPANY_TRACK_ACCESS_VIEW_DISABLED                          :{ORANGE}Track access is turned off in the settings
 
 # Industry directory
 STR_INDUSTRY_DIRECTORY_CAPTION                                  :{WHITE}Industries ({COMMA} of {COMMA})

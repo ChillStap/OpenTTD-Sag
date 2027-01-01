@@ -103,6 +103,7 @@ Company::~Company()
 			if (share_owner == this->index) share_owner = INVALID_OWNER;
 		}
 	}
+	InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
 
 	CloseCompanyWindows(this->index);
 }
@@ -369,6 +370,66 @@ std::string GetCompanyShareSummaryLineText(const CompanyShareSummaryLine &line)
 	if (line.company != INVALID_OWNER) params[count++] = line.company;
 	for (uint i = 0; i < line.num_params; i++) params[count++] = static_cast<uint64_t>(line.params[i]);
 	return GetStringWithArgs(line.string, std::span<StringParameter>(params.data(), count));
+}
+
+/**
+ * Build the text lines for the track access window of a company.
+ * When track access is turned off in the settings, existing grants stay listed
+ * but no rent is charged and a note line is added.
+ * @param c Company whose track access to summarise.
+ * @return The lines to draw, from top to bottom.
+ */
+std::vector<CompanyTrackAccessLine> GetCompanyTrackAccessSummary(const Company *c)
+{
+	std::vector<CompanyTrackAccessLine> lines;
+	if (c == nullptr) return lines;
+
+	lines.push_back({CompanyTrackAccessLineType::Header, STR_COMPANY_TRACK_ACCESS_VIEW_ALLOWED_SECT});
+	uint renter_count = 0;
+	for (CompanyID renter = CompanyID::Begin(); renter < MAX_COMPANIES; ++renter) {
+		if (!c->track_access.Test(renter) || !Company::IsValidID(renter)) continue;
+		lines.push_back({CompanyTrackAccessLineType::Company, STR_NULL, renter});
+		renter_count++;
+	}
+	if (renter_count == 0) lines.push_back({CompanyTrackAccessLineType::None, STR_COMPANY_TRACK_ACCESS_VIEW_NONE});
+
+	lines.push_back({CompanyTrackAccessLineType::Header, STR_COMPANY_TRACK_ACCESS_VIEW_USES_SECT});
+	uint owner_count = 0;
+	for (CompanyID owner = CompanyID::Begin(); owner < MAX_COMPANIES; ++owner) {
+		if (!c->track_access_by.Test(owner) || !Company::IsValidID(owner)) continue;
+		lines.push_back({CompanyTrackAccessLineType::Company, STR_NULL, owner});
+		owner_count++;
+	}
+	if (owner_count == 0) lines.push_back({CompanyTrackAccessLineType::None, STR_COMPANY_TRACK_ACCESS_VIEW_NONE});
+
+	const Money rent = _settings_game.economy.track_access ? TRACK_ACCESS_MONTHLY_RENT : 0;
+	lines.push_back({CompanyTrackAccessLineType::Value, STR_COMPANY_TRACK_ACCESS_VIEW_RENT_RECEIVED, INVALID_OWNER, static_cast<Money>(renter_count) * rent});
+	lines.push_back({CompanyTrackAccessLineType::Value, STR_COMPANY_TRACK_ACCESS_VIEW_RENT_PAID, INVALID_OWNER, static_cast<Money>(owner_count) * rent});
+
+	if (!_settings_game.economy.track_access) {
+		lines.push_back({CompanyTrackAccessLineType::Note, STR_COMPANY_TRACK_ACCESS_VIEW_DISABLED});
+	}
+
+	return lines;
+}
+
+/**
+ * Format a track access summary line as text.
+ * @param line Line to format.
+ * @return The formatted text.
+ */
+std::string GetCompanyTrackAccessLineText(const CompanyTrackAccessLine &line)
+{
+	switch (line.type) {
+		case CompanyTrackAccessLineType::Company:
+			return GetString(STR_COMPANY_NAME, line.company);
+
+		case CompanyTrackAccessLineType::Value:
+			return GetString(line.string, line.money);
+
+		default:
+			return GetString(line.string);
+	}
 }
 
 /**
@@ -1702,6 +1763,7 @@ CommandCost CmdRenameCompany(DoCommandFlags flags, const std::string &text)
 		}
 
 		InvalidateWindowClassesData(WindowClass::Company, WID_C_COMPANY_NAME);
+		InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
 		MarkWholeScreenDirty();
 		CompanyAdminUpdate(c);
 
@@ -2051,6 +2113,7 @@ CommandCost CmdSetTrackAccess(DoCommandFlags flags, CompanyID other_company, boo
 			renter->track_access_by.Reset(_current_company);
 		}
 		SetWindowClassesDirty(WindowClass::Company);
+		InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
 
 		if (_networking) {
 			std::string owner_name = GetString(STR_COMPANY_NAME, _current_company);
