@@ -638,6 +638,8 @@ struct EconomySettings {
 	bool fund_buildings; ///< allow funding new buildings
 	bool fund_roads; ///< allow funding local road reconstruction
 	bool give_money; ///< allow giving other companies money
+	bool track_access; ///< allow companies to lease rail track access to other companies
+	bool company_shares; ///< allow companies to buy and sell each other's shares
 	bool mod_road_rebuild; ///< roadworks remove unnecessary RoadBits
 	bool multiple_industry_per_town; ///< allow many industries of the same type per town
 	bool spawn_primary_industry_only; ///< Should we only spawn primary industry during map generation and gameplay? (Player or Game Script must place other types)

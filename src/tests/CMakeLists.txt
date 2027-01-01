@@ -1,6 +1,7 @@
 add_test_files(
     alternating_iterator.cpp
     bitmath_func.cpp
+    company_shares.cpp
     enum_over_optimisation.cpp
     flatset_type.cpp
     history_func.cpp
@@ -20,5 +21,6 @@ add_test_files(
     test_script_admin.cpp
     test_window_desc.cpp
     tilearea.cpp
+    track_access.cpp
     utf8.cpp
 )

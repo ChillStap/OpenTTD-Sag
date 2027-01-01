@@ -61,6 +61,13 @@ public:
 	 * @see \ref ScriptEconomyTime
 	 */
 	static ScriptDate::Date GetJoinDate(ClientID client);
+
+	/**
+	 * Check whether the given client is active in the game.
+	 * @param client The client id to check.
+	 * @return True if and only if the client exists and is active in the game.
+	 */
+	static bool IsActive(ClientID client);
 };
 
 

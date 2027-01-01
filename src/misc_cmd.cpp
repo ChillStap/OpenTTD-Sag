@@ -38,6 +38,7 @@
  */
 CommandCost CmdIncreaseLoan(DoCommandFlags flags, LoanCommand cmd, Money amount)
 {
+	if (IsActingAsOtherCompany()) return CommandCost(STR_ERROR_CANNOT_TAKE_LOAN_WHILE_ACTING);
 	Company *c = Company::Get(_current_company);
 	Money max_loan = c->GetMaxLoan();
 	if (c->current_loan >= max_loan) {

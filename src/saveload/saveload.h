@@ -425,6 +425,10 @@ enum class SaveLoadVersion : uint16_t {
 	DoubleEndedShips, ///< Saveload version: 368, GitHub pull request: 16002\n Double-ended (NewGRF-only) ships can reverse without turning.
 	EngineRenewsOwnership, ///< Saveload version: 369, GitHub pull request: 16186\n Engine renews are now owned by company or group instead of a pool.
 
+	TrackAccess, ///< Track access leasing between companies.
+	CompanyShares, ///< Company share ownership, using #MAX_COMPANY_SHARES shares of 1% each.
+	CompanyShareFinances, ///< Yearly share trading and share dividend amounts of companies.
+
 	MaxVersion, ///< Highest possible saveload version.
 };
 

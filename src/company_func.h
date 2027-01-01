@@ -17,8 +17,32 @@
 
 bool CheckTakeoverVehicleLimit(CompanyID cbig, CompanyID small);
 void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner);
+bool IsRailTileOwnedBy(TileIndex tile, Owner owner);
 std::array<StringParameter, 2> GetParamsForOwnedBy(Owner owner, TileIndex tile);
 void SetLocalCompany(CompanyID new_company, bool switching_game = false);
+void OnTick_Companies();
+CompanyID GetHomeCompany();
+bool IsActingAsOtherCompany();
+bool StartActingAsCompany(CompanyID company, bool force = false);
+void StopActingAsCompany();
+void ProcessDeferredActingChanges();
+
+/** An action an AI company can take on the share market. */
+enum class AIShareAction : uint8_t {
+	None, ///< Do nothing.
+	Buy,  ///< Buy shares.
+	Sell, ///< Sell shares.
+};
+
+/** A share market action chosen for an AI company. */
+struct AIShareDecision {
+	AIShareAction action = AIShareAction::None; ///< Action to execute.
+	CompanyID target = CompanyID::Invalid();       ///< Company whose shares to trade.
+	uint8_t count = 0;                             ///< Number of shares to trade.
+};
+
+AIShareDecision DecideAIShareTrade(const Company *c);
+bool CanRunMonthlyAITradeShares(bool networking, bool network_server, bool ai_in_multiplayer, bool company_shares);
 void ShowBuyCompanyDialog(CompanyID company, bool hostile_takeover);
 void CompanyAdminUpdate(const Company *company);
 void CompanyAdminBankrupt(CompanyID company_id);

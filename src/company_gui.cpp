@@ -36,6 +36,7 @@
 #include "station_func.h"
 #include "company_cmd.h"
 #include "economy_cmd.h"
+#include "console_func.h"
 #include "group_cmd.h"
 #include "group_gui.h"
 #include "misc_cmd.h"
@@ -56,38 +57,55 @@
 /** Company GUI constants. */
 static void DoSelectCompanyManagerFace(Window *parent);
 static void ShowCompanyInfrastructure(CompanyID company);
+static void ShowCompanyTrackAccess(CompanyID company);
+
+/** Source of the amount in a finances window row. */
+enum class FinanceRowSource : uint8_t {
+	Expenses,      ///< Value from yearly_expenses.
+	ShareTrading,  ///< Net cash from buying and selling shares.
+	ShareDividends ///< Net cash from share dividends.
+};
+
+/** One row in the finances window. */
+struct FinanceRow {
+	StringID title; ///< Row title.
+	FinanceRowSource source; ///< Where the row amount comes from.
+	ExpensesType expense = ExpensesType::Invalid; ///< Expense type for #FinanceRowSource::Expenses.
+};
 
 /** List of revenues. */
-static const std::initializer_list<ExpensesType> _expenses_list_revenue = {
-	ExpensesType::TrainRevenue,
-	ExpensesType::RoadVehRevenue,
-	ExpensesType::AircraftRevenue,
-	ExpensesType::ShipRevenue,
+static const std::initializer_list<FinanceRow> _expenses_list_revenue = {
+	{STR_FINANCES_SECTION_TRAIN_REVENUE, FinanceRowSource::Expenses, ExpensesType::TrainRevenue},
+	{STR_FINANCES_SECTION_ROAD_VEHICLE_REVENUE, FinanceRowSource::Expenses, ExpensesType::RoadVehRevenue},
+	{STR_FINANCES_SECTION_AIRCRAFT_REVENUE, FinanceRowSource::Expenses, ExpensesType::AircraftRevenue},
+	{STR_FINANCES_SECTION_SHIP_REVENUE, FinanceRowSource::Expenses, ExpensesType::ShipRevenue},
+	{STR_FINANCES_SECTION_SHARE_DIVIDENDS, FinanceRowSource::ShareDividends},
 };
 
 /** List of operating expenses. */
-static const std::initializer_list<ExpensesType> _expenses_list_operating_costs = {
-	ExpensesType::TrainRun,
-	ExpensesType::RoadVehRun,
-	ExpensesType::AircraftRun,
-	ExpensesType::ShipRun,
-	ExpensesType::Property,
-	ExpensesType::LoanInterest,
+static const std::initializer_list<FinanceRow> _expenses_list_operating_costs = {
+	{STR_FINANCES_SECTION_TRAIN_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::TrainRun},
+	{STR_FINANCES_SECTION_ROAD_VEHICLE_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::RoadVehRun},
+	{STR_FINANCES_SECTION_AIRCRAFT_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::AircraftRun},
+	{STR_FINANCES_SECTION_SHIP_RUNNING_COSTS, FinanceRowSource::Expenses, ExpensesType::ShipRun},
+	{STR_FINANCES_SECTION_INFRASTRUCTURE, FinanceRowSource::Expenses, ExpensesType::Property},
+	{STR_FINANCES_SECTION_LOAN_INTEREST, FinanceRowSource::Expenses, ExpensesType::LoanInterest},
 };
 
 /** List of capital expenses. */
-static const std::initializer_list<ExpensesType> _expenses_list_capital_costs = {
-	ExpensesType::Construction,
-	ExpensesType::NewVehicles,
-	ExpensesType::Other,
+static const std::initializer_list<FinanceRow> _expenses_list_capital_costs = {
+	{STR_FINANCES_SECTION_CONSTRUCTION, FinanceRowSource::Expenses, ExpensesType::Construction},
+	{STR_FINANCES_SECTION_NEW_VEHICLES, FinanceRowSource::Expenses, ExpensesType::NewVehicles},
+	{STR_FINANCES_SECTION_SHARE_TRADING, FinanceRowSource::ShareTrading},
+	{STR_FINANCES_SECTION_OTHER, FinanceRowSource::Expenses, ExpensesType::Other},
 };
 
 /** Expense list container. */
 struct ExpensesList {
 	const StringID title; ///< StringID of list title.
-	const std::initializer_list<ExpensesType> &items; ///< List of expenses types.
+	const std::initializer_list<FinanceRow> &items; ///< List of finance rows.
 
-	ExpensesList(StringID title, const std::initializer_list<ExpensesType> &list) : title(title), items(list)
+	ExpensesList(StringID title, const std::initializer_list<FinanceRow> &list) : title(title), items(list)
 	{
 	}
 
@@ -104,8 +122,8 @@ struct ExpensesList {
 	uint GetListWidth() const
 	{
 		uint width = 0;
-		for (const ExpensesType &et : this->items) {
-			width = std::max(width, GetStringBoundingBox(STR_FINANCES_SECTION_CONSTRUCTION + to_underlying(et)).width);
+		for (const FinanceRow &row : this->items) {
+			width = std::max(width, GetStringBoundingBox(row.title).width);
 		}
 		return width;
 	}
@@ -169,8 +187,8 @@ static void DrawCategory(const Rect &r, int start_y, const ExpensesList &list)
 
 	tr.top = start_y;
 
-	for (const ExpensesType &et : list.items) {
-		DrawString(tr, STR_FINANCES_SECTION_CONSTRUCTION + to_underlying(et));
+	for (const FinanceRow &row : list.items) {
+		DrawString(tr, row.title);
 		tr.top += GetCharacterHeight(FontSize::Normal);
 	}
 }
@@ -237,16 +255,22 @@ static void DrawPrice(Money amount, int left, int right, int top, TextColour col
  * @param r The bounding box to draw in.
  * @param start_y The top to start drawing from.
  * @param list The list of expenses to draw.
- * @param tbl The actual expenses.
+ * @param c Company whose amounts to draw.
+ * @param year_index Index of the year in the company finance arrays.
  * @return The income sum of the category.
  */
-static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &list, const Expenses &tbl)
+static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &list, const Company *c, uint year_index)
 {
 	int y = start_y;
 	Money sum = 0;
 
-	for (const ExpensesType &et : list.items) {
-		Money cost = tbl[et];
+	for (const FinanceRow &row : list.items) {
+		Money cost = 0;
+		switch (row.source) {
+			case FinanceRowSource::Expenses: cost = c->yearly_expenses[year_index][row.expense]; break;
+			case FinanceRowSource::ShareTrading: cost = c->share_trading[year_index]; break;
+			case FinanceRowSource::ShareDividends: cost = c->share_dividends[year_index]; break;
+		}
 		sum += cost;
 		if (cost != 0) DrawPrice(cost, r.left, r.right, y, TextColour::Black);
 		y += GetCharacterHeight(FontSize::Normal);
@@ -264,15 +288,16 @@ static Money DrawYearCategory(const Rect &r, int start_y, const ExpensesList &li
 
 /**
  * Draw a column with prices.
- * @param r    Available space for drawing.
- * @param year Year being drawn.
- * @param tbl  Reference to table of amounts for \a year.
+ * @param r          Available space for drawing.
+ * @param year       Year being drawn.
+ * @param c          Company whose amounts to draw.
+ * @param year_index Index of the year in the company finance arrays.
  * @note The environment must provide padding at the left and right of \a r.
  */
-static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Expenses &tbl)
+static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Company *c, uint year_index)
 {
 	int y = r.top;
-	Money sum;
+	Money sum = 0;
 
 	/* Year header */
 	DrawString(r.left, r.right, y, GetString(STR_FINANCES_YEAR, year), TextColour::FromString, AlignmentH::ForceRight, true);
@@ -281,7 +306,7 @@ static void DrawYearColumn(const Rect &r, TimerGameEconomy::Year year, const Exp
 	/* Categories */
 	for (const ExpensesList &list : _expenses_list_types) {
 		y += GetCharacterHeight(FontSize::Normal);
-		sum += DrawYearCategory(r, y, list, tbl);
+		sum += DrawYearCategory(r, y, list, c, year_index);
 		/* Expense list + expense category title + expense category total + blockspace after category */
 		y += list.GetHeight() + WidgetDimensions::scaled.vsep_normal + GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.vsep_wide;
 	}
@@ -441,8 +466,8 @@ struct CompanyFinancesWindow : Window {
 				if (period < this->first_visible) break;
 
 				const Company *c = Company::Get(this->window_number);
-				const auto &expenses = c->yearly_expenses[NUM_PERIODS - period - 1];
-				DrawYearColumn(r, TimerGameEconomy::year - (NUM_PERIODS - period - 1), expenses);
+				const uint year_index = NUM_PERIODS - period - 1;
+				DrawYearColumn(r, TimerGameEconomy::year - year_index, c, year_index);
 				break;
 			}
 
@@ -529,9 +554,11 @@ struct CompanyFinancesWindow : Window {
 	{
 		for (uint period = 0; period < this->first_visible; ++period) {
 			const Company *c = Company::Get(this->window_number);
-			const Expenses &expenses = c->yearly_expenses[NUM_PERIODS - period - 1];
-			/* Show expenses column if it has any non-zero value in it. */
-			if (std::ranges::any_of(expenses, [](const Money &value) { return value != 0; })) {
+			const uint year_index = NUM_PERIODS - period - 1;
+			const Expenses &expenses = c->yearly_expenses[year_index];
+			/* Show the column if it has any non-zero finance amount. */
+			if (c->share_trading[year_index] != 0 || c->share_dividends[year_index] != 0 ||
+					std::ranges::any_of(expenses, [](const Money &value) { return value != 0; })) {
 				this->first_visible = period;
 				break;
 			}
@@ -1849,6 +1876,204 @@ static void ShowCompanyInfrastructure(CompanyID company)
 	AllocateWindowDescFront<CompanyInfrastructureWindow>(_company_infrastructure_desc, company);
 }
 
+static constexpr std::initializer_list<NWidgetPart> _nested_company_track_access_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::Grey),
+		NWidget(WWT_CAPTION, Colours::Grey, WID_CTA_CAPTION),
+		NWidget(WWT_SHADEBOX, Colours::Grey),
+		NWidget(WWT_DEFSIZEBOX, Colours::Grey),
+		NWidget(WWT_STICKYBOX, Colours::Grey),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::Grey, WID_CTA_LIST), SetFill(1, 1), SetResize(0, 1),
+				SetMinimalTextLines(7, WidgetDimensions::unscaled.framerect.Vertical()), SetScrollbar(WID_CTA_SCROLLBAR),
+		EndContainer(),
+		NWidget(NWID_VERTICAL),
+			NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_CTA_SCROLLBAR),
+			NWidget(WWT_RESIZEBOX, Colours::Grey),
+		EndContainer(),
+	EndContainer(),
+};
+
+/**
+ * Window with an overview of the track access grants of a company.
+ */
+struct CompanyTrackAccessWindow : Window
+{
+	mutable std::vector<CompanyTrackAccessLine> list;
+
+	CompanyTrackAccessWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc)
+	{
+		this->InitNested(window_number);
+		this->owner = this->window_number;
+	}
+
+	void OnInit() override
+	{
+		this->UpdateTrackAccessList();
+	}
+
+	void UpdateTrackAccessList()
+	{
+		const Company *c = Company::GetIfValid(this->window_number);
+		this->list = GetCompanyTrackAccessSummary(c);
+		this->GetScrollbar(WID_CTA_SCROLLBAR)->SetCount(std::size(this->list));
+	}
+
+	std::string GetItemText(const CompanyTrackAccessLine &item) const
+	{
+		return GetCompanyTrackAccessLineText(item);
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		switch (widget) {
+			case WID_CTA_CAPTION:
+				return GetString(STR_COMPANY_TRACK_ACCESS_VIEW_CAPTION, this->window_number);
+
+			default:
+				return this->Window::GetWidgetString(widget, stringid);
+		}
+	}
+
+	void FindWindowPlacementAndResize(int def_width, int def_height, bool allow_resize) override
+	{
+		if (def_height == 0) {
+			/* Try to open the window with the exact required rows, but clamp to a reasonable limit. */
+			int rows = (this->GetWidget<NWidgetBase>(WID_CTA_LIST)->current_y - WidgetDimensions::scaled.framerect.Vertical()) / GetCharacterHeight(FontSize::Normal);
+			int delta = std::min(20, static_cast<int>(std::size(this->list))) - rows;
+			def_height = this->height + delta * GetCharacterHeight(FontSize::Normal);
+		}
+
+		this->Window::FindWindowPlacementAndResize(def_width, def_height, allow_resize);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		if (widget != WID_CTA_LIST) return;
+
+		uint max_width = 0;
+		for (const CompanyTrackAccessLine &item : this->list) {
+			max_width = std::max(max_width, GetStringBoundingBox(this->GetItemText(item)).width);
+		}
+		size.width = std::max(size.width, max_width) + WidgetDimensions::scaled.framerect.Horizontal();
+		fill.height = resize.height = GetCharacterHeight(FontSize::Normal);
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_CTA_LIST) return;
+
+		const int line_height = GetCharacterHeight(FontSize::Normal);
+		const Rect ir = r.Shrink(WidgetDimensions::scaled.framerect);
+		int y = ir.top;
+
+		auto [first, last] = this->GetScrollbar(WID_CTA_SCROLLBAR)->GetVisibleRangeIterators(this->list);
+		for (auto it = first; it != last; ++it) {
+			const TextColour colour = (it->type == CompanyTrackAccessLineType::Header || it->type == CompanyTrackAccessLineType::Note) ? TextColour::Orange : TextColour::White;
+			DrawString(ir.left, ir.right, y, GetItemText(*it), colour);
+			y += line_height;
+		}
+	}
+
+	const IntervalTimer<TimerWindow> redraw_interval = {std::chrono::seconds(1), [this](auto) {
+		this->UpdateTrackAccessList();
+		this->SetWidgetDirty(WID_CTA_LIST);
+	}};
+
+	void OnResize() override
+	{
+		this->GetScrollbar(WID_CTA_SCROLLBAR)->SetCapacityFromWidget(this, WID_CTA_LIST, WidgetDimensions::scaled.framerect.top);
+	}
+
+	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
+	{
+		if (!gui_scope) return;
+
+		this->ReInit();
+	}
+};
+
+/** Window definition for the company track access overview window. */
+static WindowDesc _company_track_access_desc(
+	WindowPosition::Automatic, "company_track_access", 0, 0,
+	WindowClass::CompanyTrackAccess, WindowClass::None,
+	{},
+	_nested_company_track_access_widgets
+);
+
+/**
+ * Open the track access overview window of a company.
+ * @param company Company to show track access of.
+ */
+static void ShowCompanyTrackAccess(CompanyID company)
+{
+	if (!Company::IsValidID(company)) return;
+	AllocateWindowDescFront<CompanyTrackAccessWindow>(_company_track_access_desc, company);
+}
+
+/** Remove non-printable characters from text for stable console log output. */
+static std::string CleanTrackAccessUiText(std::string_view text)
+{
+	std::string result;
+	result.reserve(text.size());
+	bool space = false;
+	for (unsigned char c : text) {
+		if (c == ' ' || c == '\r' || c == '\n' || c == '\t') {
+			space = true;
+		} else if (c >= 0x20 && c != 0x7f) {
+			if (space && !result.empty()) result.push_back(' ');
+			space = false;
+			result.push_back(static_cast<char>(c));
+		}
+	}
+	return result;
+}
+
+/**
+ * Print the caption, scroll state and visible rows of an open track access window.
+ * Test hook for the track access window regression.
+ * @param company Company window number to dump.
+ */
+void DumpCompanyTrackAccessWindow(CompanyID company)
+{
+	Window *w = FindWindowById(WindowClass::CompanyTrackAccess, company);
+	if (w == nullptr) {
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: none");
+		return;
+	}
+	/* Flush scheduled invalidations so the dump shows what the next redraw draws. */
+	w->ProcessScheduledInvalidations();
+	const CompanyTrackAccessWindow *tw = static_cast<const CompanyTrackAccessWindow *>(w);
+	const Scrollbar *sb = w->GetScrollbar(WID_CTA_SCROLLBAR);
+	IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: company={} caption=\"{}\" count={} capacity={} position={}",
+		company.base(), CleanTrackAccessUiText(w->GetWidgetString(WID_CTA_CAPTION, STR_NULL)), sb->GetCount(), sb->GetCapacity(), sb->GetPosition());
+	auto [first, last] = sb->GetVisibleRangeIterators(tw->list);
+	for (auto it = first; it != last; ++it) {
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI_ROW: {}", CleanTrackAccessUiText(tw->GetItemText(*it)));
+	}
+}
+
+/**
+ * Scroll an open track access window to the top or the bottom.
+ * Test hook for the track access window regression.
+ * @param company Company window number to scroll.
+ * @param bottom True to scroll to the bottom, false to scroll to the top.
+ */
+void ScrollCompanyTrackAccessWindow(CompanyID company, bool bottom)
+{
+	Window *w = FindWindowById(WindowClass::CompanyTrackAccess, company);
+	if (w == nullptr) {
+		IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: none");
+		return;
+	}
+	w->ProcessScheduledInvalidations();
+	Scrollbar *sb = w->GetScrollbar(WID_CTA_SCROLLBAR);
+	sb->SetPosition(bottom ? sb->GetCount() : 0);
+	w->SetWidgetDirty(WID_CTA_LIST);
+	IConsolePrint(CC_DEFAULT, "TRACK_ACCESS_UI: scrolled company={} position={}", company.base(), sb->GetPosition());
+}
+
 static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_CLOSEBOX, Colours::Grey),
@@ -1897,6 +2122,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 					EndContainer(),
 				EndContainer(),
 
+				NWidget(WWT_TEXT, Colours::Invalid, WID_C_DESC_SHARES_TITLE), SetStringTip(STR_COMPANY_VIEW_SHARES_TITLE),
+				NWidget(WWT_EMPTY, Colours::Invalid, WID_C_DESC_SHARES), SetMinimalTextLines(7, 0), SetFill(1, 0),
+
 				/* Multi player buttons. */
 				NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_normal, 0), SetPIPRatio(1, 0, 0),
 					NWidget(NWID_VERTICAL), SetPIP(0, WidgetDimensions::unscaled.vsep_normal, 0),
@@ -1906,6 +2134,15 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_widgets = {
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_GIVE_MONEY),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_GIVE_MONEY), SetStringTip(STR_COMPANY_VIEW_GIVE_MONEY_BUTTON, STR_COMPANY_VIEW_GIVE_MONEY_TOOLTIP),
 						EndContainer(),
+						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_ACT_AS_COMPANY),
+							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_ACT_AS_COMPANY), SetStringTip(STR_COMPANY_VIEW_PERFORM_ACTIONS, STR_COMPANY_VIEW_PERFORM_ACTIONS_TOOLTIP),
+						EndContainer(),
+						NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_BUY_SHARE), SetStringTip(STR_COMPANY_VIEW_BUY_SHARE_BUTTON, STR_COMPANY_VIEW_BUY_SHARE_TOOLTIP),
+						NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_SELL_SHARE), SetStringTip(STR_COMPANY_VIEW_SELL_SHARE_BUTTON, STR_COMPANY_VIEW_SELL_SHARE_TOOLTIP),
+						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_TRACK_ACCESS),
+							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_TRACK_ACCESS), SetStringTip(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT, STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP),
+						EndContainer(),
+						NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_TRACK_ACCESS_VIEW), SetStringTip(STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_BUTTON, STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_TOOLTIP),
 						NWidget(NWID_SELECTION, Colours::Invalid, WID_C_SELECT_MULTIPLAYER),
 							NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_C_COMPANY_JOIN), SetStringTip(STR_COMPANY_VIEW_JOIN, STR_COMPANY_VIEW_JOIN_TOOLTIP),
 						EndContainer(),
@@ -1930,6 +2167,22 @@ static constexpr VehicleTypeIndexArray<const StringID> _company_view_vehicle_cou
 	STR_COMPANY_VIEW_TRAINS, STR_COMPANY_VIEW_ROAD_VEHICLES, STR_COMPANY_VIEW_SHIPS, STR_COMPANY_VIEW_AIRCRAFT
 };
 
+static void SellSharesConfirmationCallback(Window *w, bool confirmed);
+static void BuySharesConfirmationCallback(Window *w, bool confirmed);
+static EncodedString GetBuySharesConfirmationQuery(uint share_count, Money cost);
+
+/**
+ * Check whether a share purchase needs a confirmation dialog.
+ * @param gives_control Whether the purchase gives control of the target company.
+ * @param cost Total cost of the purchase.
+ * @param money Money the buying company has.
+ * @return \c true if the confirmation dialog must open.
+ */
+bool ShouldConfirmBuyShares(bool gives_control, Money cost, Money money)
+{
+	return gives_control || cost > money / 10;
+}
+
 /**
  * Window with general information about a company
  */
@@ -1939,6 +2192,10 @@ struct CompanyWindow : Window
 	static constexpr CompanyWidgets INVALID_QUERY_WIDGET = WID_C_CAPTION;
 
 	CompanyWidgets query_widget{};
+	uint8_t pending_sell_count = 5; ///< Number of shares to sell after confirmation.
+	uint8_t pending_buy_count = 5; ///< Number of shares to buy after confirmation.
+	Money pending_buy_cost = 0; ///< Cost shown in the buy confirmation.
+	uint8_t share_summary_lines = 0; ///< Number of lines drawn in the share summary.
 
 	/** Display planes in the company window. */
 	enum CompanyWindowPlanes : uint8_t {
@@ -1956,6 +2213,29 @@ struct CompanyWindow : Window
 		this->InitNested(window_number);
 		this->owner = this->window_number;
 		this->OnInvalidateData();
+	}
+
+	void ShowBuySharesConfirmation(uint share_count, Money cost)
+	{
+		this->pending_buy_count = static_cast<uint8_t>(share_count);
+		this->pending_buy_cost = cost;
+		ShowQuery(
+			GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_CAPTION),
+			GetBuySharesConfirmationQuery(share_count, cost),
+			this,
+			BuySharesConfirmationCallback
+		);
+	}
+
+	void ShowSellControlConfirmation(uint share_count)
+	{
+		this->pending_sell_count = static_cast<uint8_t>(share_count);
+		ShowQuery(
+			GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_CAPTION),
+			GetEncodedString(STR_COMPANY_VIEW_SELL_CONTROL_QUERY, COMPANY_CONTROL_SHARES),
+			this,
+			SellSharesConfirmationCallback
+		);
 	}
 
 	void OnPaint() override
@@ -1978,8 +2258,57 @@ struct CompanyWindow : Window
 			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_RELOCATE)->SetDisplayedPlane((!local || c->location_of_HQ == INVALID_TILE) ? CWP_RELOCATE_HIDE : CWP_RELOCATE_SHOW);
 			/* Enable/disable 'Give money' button. */
 			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_GIVE_MONEY)->SetDisplayedPlane((local || _local_company == COMPANY_SPECTATOR || !_settings_game.economy.give_money) ? SZSP_NONE : 0);
+			/* Enable/disable 'Track access' button and show its current state. */
+			bool granted = !local && Company::IsValidID(_local_company) && Company::Get(_local_company)->track_access.Test(c->index);
+			bool can_manage_track_access = !local && Company::IsValidID(_local_company) && (_settings_game.economy.track_access || granted);
+			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_TRACK_ACCESS)->SetDisplayedPlane(can_manage_track_access ? 0 : SZSP_NONE);
+			if (can_manage_track_access) {
+				this->GetWidget<NWidgetCore>(WID_C_TRACK_ACCESS)->SetString(granted ? STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE : STR_COMPANY_VIEW_TRACK_ACCESS_GRANT);
+			}
 			/* Enable/disable 'Hostile Takeover' button. */
-			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_HOSTILE_TAKEOVER)->SetDisplayedPlane((local || _local_company == COMPANY_SPECTATOR || !c->is_ai || _networking) ? SZSP_NONE : 0);
+			const CompanyID controller = GetControllingCompany(c->index);
+			const bool can_hostile_takeover = !local && _local_company != COMPANY_SPECTATOR && c->is_ai && !_networking && (!Company::IsValidID(controller) || controller == _local_company);
+			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_HOSTILE_TAKEOVER)->SetDisplayedPlane(can_hostile_takeover ? 0 : SZSP_NONE);
+
+			/* Show the button to act as a controlled company, or to stop acting. */
+			const CompanyID home = GetHomeCompany();
+			const bool show_stop_actions = this->IsStopActingButton();
+			const bool can_act_as = !local && Company::IsValidID(home) && home != c->index && DoesCompanyControl(home, c->index);
+			const bool show_act_as = show_stop_actions || can_act_as;
+			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_ACT_AS_COMPANY)->SetDisplayedPlane(show_act_as ? 0 : SZSP_NONE);
+			if (show_act_as) {
+				this->GetWidget<NWidgetCore>(WID_C_ACT_AS_COMPANY)->SetStringTip(
+					show_stop_actions ? STR_COMPANY_VIEW_STOP_ACTIONS : STR_COMPANY_VIEW_PERFORM_ACTIONS,
+					show_stop_actions ? STR_COMPANY_VIEW_STOP_ACTIONS_TOOLTIP : STR_COMPANY_VIEW_PERFORM_ACTIONS_TOOLTIP);
+			}
+
+			/* Resize the share summary when the number of lines changes. */
+			const uint share_lines = static_cast<uint>(GetCompanyShareSummary(c, _local_company).size());
+			if (this->share_summary_lines != share_lines) {
+				this->share_summary_lines = static_cast<uint8_t>(share_lines);
+				reinit = true;
+			}
+
+			const bool valid_actor = Company::IsValidID(_local_company);
+			const bool trading_shares = valid_actor && _local_company != c->index && _settings_game.economy.company_shares;
+			const bool can_buy_share = trading_shares && GetAmountOwnedBy(c, INVALID_OWNER) > 0;
+			const bool can_sell_share = trading_shares && GetAmountOwnedBy(c, _local_company) > 0;
+			this->SetWidgetDisabledState(WID_C_BUY_SHARE, !can_buy_share);
+			this->SetWidgetDisabledState(WID_C_SELL_SHARE, !can_sell_share);
+			StringID buy_tip = STR_COMPANY_VIEW_BUY_SHARE_TOOLTIP;
+			StringID sell_tip = STR_COMPANY_VIEW_SELL_SHARE_TOOLTIP;
+			if (!_settings_game.economy.company_shares) {
+				buy_tip = sell_tip = STR_COMPANY_VIEW_SHARES_DISABLED_TOOLTIP;
+			} else if (!valid_actor) {
+				buy_tip = sell_tip = STR_COMPANY_VIEW_SHARES_UNAVAILABLE_TOOLTIP;
+			} else if (_local_company == c->index) {
+				buy_tip = sell_tip = STR_COMPANY_VIEW_SHARES_OWN_COMPANY_TOOLTIP;
+			} else {
+				if (!can_buy_share) buy_tip = STR_COMPANY_VIEW_SHARES_NO_UNOWNED_TOOLTIP;
+				if (!can_sell_share) sell_tip = STR_COMPANY_VIEW_SHARES_NONE_OWNED_TOOLTIP;
+			}
+			this->GetWidget<NWidgetCore>(WID_C_BUY_SHARE)->SetToolTip(buy_tip);
+			this->GetWidget<NWidgetCore>(WID_C_SELL_SHARE)->SetToolTip(sell_tip);
 
 			/* Multiplayer buttons. */
 			reinit |= this->GetWidget<NWidgetStacked>(WID_C_SELECT_MULTIPLAYER)->SetDisplayedPlane((!_networking || !NetworkCanJoinCompany(c->index) || _local_company == c->index) ? (int)SZSP_NONE : 0);
@@ -2036,11 +2365,31 @@ struct CompanyWindow : Window
 				break;
 			}
 
+			case WID_C_DESC_SHARES: {
+				const Company *c = Company::GetIfValid(this->window_number);
+				const std::vector<CompanyShareSummaryLine> lines = GetCompanyShareSummary(c, _local_company);
+				if (!lines.empty()) {
+					size.width = 0;
+					size.height = 0;
+					for (const CompanyShareSummaryLine &line : lines) {
+						size.width = std::max(size.width, GetStringBoundingBox(GetCompanyShareSummaryLineText(line)).width);
+						size.height += GetCharacterHeight(FontSize::Normal);
+					}
+					size.width += padding.width;
+				}
+				break;
+			}
+
 			case WID_C_VIEW_HQ:
 			case WID_C_BUILD_HQ:
 			case WID_C_RELOCATE_HQ:
 			case WID_C_VIEW_INFRASTRUCTURE:
 			case WID_C_GIVE_MONEY:
+			case WID_C_TRACK_ACCESS:
+			case WID_C_TRACK_ACCESS_VIEW:
+			case WID_C_BUY_SHARE:
+			case WID_C_SELL_SHARE:
+			case WID_C_ACT_AS_COMPANY:
 			case WID_C_HOSTILE_TAKEOVER:
 			case WID_C_COMPANY_JOIN:
 				size.width = GetStringBoundingBox(STR_COMPANY_VIEW_VIEW_HQ_BUTTON).width;
@@ -2048,6 +2397,13 @@ struct CompanyWindow : Window
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_RELOCATE_HQ).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_INFRASTRUCTURE_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_GIVE_MONEY_BUTTON).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_GRANT).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_BUTTON).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_BUY_SHARE_BUTTON).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_SELL_SHARE_BUTTON).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_PERFORM_ACTIONS).width);
+				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_STOP_ACTIONS).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_HOSTILE_TAKEOVER_BUTTON).width);
 				size.width = std::max(size.width, GetStringBoundingBox(STR_COMPANY_VIEW_JOIN).width);
 				size.width += padding.width;
@@ -2137,6 +2493,16 @@ struct CompanyWindow : Window
 			case WID_C_DESC_INFRASTRUCTURE_COUNTS:
 				DrawInfrastructureCountsWidget(r, c);
 				break;
+
+			case WID_C_DESC_SHARES: {
+				int y = r.top;
+				const int line_height = GetCharacterHeight(FontSize::Normal);
+				for (const CompanyShareSummaryLine &line : GetCompanyShareSummary(c, _local_company)) {
+					DrawString(r.left, r.right, y, GetCompanyShareSummaryLineText(line));
+					y += line_height;
+				}
+				break;
+			}
 		}
 	}
 
@@ -2167,6 +2533,12 @@ struct CompanyWindow : Window
 		NWidgetResizeBase *wid = this->GetWidget<NWidgetResizeBase>(WID_C_FACE_TITLE);
 		int y = GetStringHeight(GetString(STR_COMPANY_VIEW_PRESIDENT_MANAGER_TITLE, this->owner), wid->current_x);
 		if (wid->UpdateVerticalSize(y)) this->ReInit(0, 0);
+	}
+
+	/** Check whether the action button stops acting as another company. */
+	bool IsStopActingButton() const
+	{
+		return IsActingAsOtherCompany() && (this->window_number == _local_company || this->window_number == GetHomeCompany());
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -2232,8 +2604,61 @@ struct CompanyWindow : Window
 				this->query_widget = WID_C_GIVE_MONEY;
 				break;
 
+			case WID_C_TRACK_ACCESS: {
+				if (!Company::IsValidID(_local_company)) break;
+				bool granted = Company::Get(_local_company)->track_access.Test(this->window_number);
+				Command<Commands::SetTrackAccess>::Post(STR_ERROR_CAN_T_SET_TRACK_ACCESS, this->window_number, !granted);
+				break;
+			}
+
+			case WID_C_TRACK_ACCESS_VIEW:
+				ShowCompanyTrackAccess(this->window_number);
+				break;
+
 			case WID_C_HOSTILE_TAKEOVER:
 				ShowBuyCompanyDialog(this->window_number, true);
+				break;
+
+			case WID_C_BUY_SHARE: {
+				if (!Company::IsValidID(_local_company)) break;
+				const Company *c = Company::Get(this->window_number);
+				const uint available = GetAmountOwnedBy(c, INVALID_OWNER);
+				if (available == 0) break;
+				uint share_count = IsShiftPressed() ? available : (IsCtrlPressed() ? 1 : 5);
+				share_count = std::min<uint>(share_count, available);
+				const Money cost = CalculateSharePrice(c) * share_count;
+				const uint owned = GetAmountOwnedBy(c, _local_company);
+				const bool gives_control = !DoesCompanyControl(_local_company, c->index) && owned + share_count >= COMPANY_CONTROL_SHARES;
+				const Money money = Company::Get(_local_company)->money;
+				if (ShouldConfirmBuyShares(gives_control, cost, money)) {
+					this->ShowBuySharesConfirmation(share_count, cost);
+				} else {
+					Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, this->window_number, static_cast<uint8_t>(share_count));
+				}
+				break;
+			}
+
+			case WID_C_SELL_SHARE: {
+				if (!Company::IsValidID(_local_company)) break;
+				const Company *c = Company::Get(this->window_number);
+				const uint owned = GetAmountOwnedBy(c, _local_company);
+				if (owned == 0) break;
+				uint share_count = IsShiftPressed() ? owned : (IsCtrlPressed() ? 1 : 5);
+				share_count = std::min<uint>(share_count, owned);
+				if (owned >= COMPANY_CONTROL_SHARES && owned - share_count < COMPANY_CONTROL_SHARES) {
+					this->ShowSellControlConfirmation(share_count);
+				} else {
+					Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, this->window_number, static_cast<uint8_t>(share_count));
+				}
+				break;
+			}
+
+			case WID_C_ACT_AS_COMPANY:
+				if (this->IsStopActingButton()) {
+					StopActingAsCompany();
+				} else {
+					StartActingAsCompany(this->window_number);
+				}
 				break;
 
 			case WID_C_COMPANY_JOIN: {
@@ -2310,6 +2735,58 @@ struct CompanyWindow : Window
 		}
 	}
 };
+
+static void SellSharesConfirmationCallback(Window *w, bool confirmed)
+{
+	if (!confirmed) return;
+	CompanyWindow *cw = static_cast<CompanyWindow *>(w);
+	if (!Company::IsValidID(cw->window_number) || !Company::IsValidID(_local_company)) return;
+
+	/* Shares may have changed since the question was shown. */
+	const Company *c = Company::Get(cw->window_number);
+	const uint owned = GetAmountOwnedBy(c, _local_company);
+	const uint sell_count = std::min<uint>(cw->pending_sell_count, owned);
+	if (sell_count == 0) return;
+	if (sell_count != cw->pending_sell_count) {
+		cw->pending_sell_count = static_cast<uint8_t>(sell_count);
+		if (owned >= COMPANY_CONTROL_SHARES && owned - sell_count < COMPANY_CONTROL_SHARES) {
+			cw->ShowSellControlConfirmation(sell_count);
+			return;
+		}
+	}
+	Command<Commands::SellShareInCompany>::Post(STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY, cw->window_number, cw->pending_sell_count);
+}
+
+/**
+ * Build the question text for a share purchase confirmation.
+ * @param share_count Number of shares to buy.
+ * @param cost Total cost of the shares.
+ * @return The encoded question text.
+ */
+static EncodedString GetBuySharesConfirmationQuery(uint share_count, Money cost)
+{
+	if (share_count == 1) return GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_QUERY_ONE, cost);
+	return GetEncodedString(STR_COMPANY_VIEW_BUY_CONFIRM_QUERY, share_count, cost);
+}
+
+static void BuySharesConfirmationCallback(Window *w, bool confirmed)
+{
+	if (!confirmed) return;
+	CompanyWindow *cw = static_cast<CompanyWindow *>(w);
+	if (!Company::IsValidID(cw->window_number) || !Company::IsValidID(_local_company)) return;
+
+	/* Re-check the shares and the price before the trade. */
+	const Company *c = Company::Get(cw->window_number);
+	const uint available = GetAmountOwnedBy(c, INVALID_OWNER);
+	const uint share_count = std::min<uint>(cw->pending_buy_count, available);
+	if (share_count == 0) return;
+	const Money cost = CalculateSharePrice(c) * share_count;
+	if (share_count != cw->pending_buy_count || cost != cw->pending_buy_cost) {
+		cw->ShowBuySharesConfirmation(share_count, cost);
+		return;
+	}
+	Command<Commands::BuyShareInCompany>::Post(STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS, cw->window_number, cw->pending_buy_count);
+}
 
 /** Window definition for the company window. */
 static WindowDesc _company_desc(

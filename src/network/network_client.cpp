@@ -429,6 +429,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::SendChat(NetworkAction action,
 	p->Send_uint32(dest);
 	p->Send_string(msg);
 	p->Send_uint64(data);
+	p->Send_uint8((Company::IsValidID(_local_company) ? _local_company : COMPANY_SPECTATOR).base());
 
 	my_client->SendPacket(std::move(p));
 	return NetworkRecvStatus::Okay;
@@ -581,8 +582,11 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerClientInfo(Packet
 		}
 
 		/* Make sure we're in the company the server tells us to be in,
-		 * for the rare case that we get moved while joining. */
-		if (client_id == _network_own_client_id) SetLocalCompany(!Company::IsValidID(playas) ? COMPANY_SPECTATOR : playas);
+		 * for the rare case that we get moved while joining. Keep acting as
+		 * a controlled company while the server still sees our own company. */
+		if (client_id == _network_own_client_id && !(IsActingAsOtherCompany() && playas == GetHomeCompany())) {
+			SetLocalCompany(!Company::IsValidID(playas) ? COMPANY_SPECTATOR : playas);
+		}
 
 		ci->client_playas = playas;
 		ci->client_name = std::move(name);
@@ -991,8 +995,9 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerChat(Packet &p)
 	bool self_send = p.Recv_bool();
 	std::string msg = p.Recv_string(NETWORK_CHAT_LENGTH);
 	int64_t data = p.Recv_uint64();
+	CompanyID sender_company = (CompanyID)p.Recv_uint8();
 
-	Debug(Facility::Net, Severity::Trace3, "Client::ReceiveServerChat(): action={}, client_id={}, self_send={}", action, client_id, self_send);
+	Debug(Facility::Net, Severity::Trace3, "Client::ReceiveServerChat(): action={}, client_id={}, self_send={}, sender_company={}", action, client_id, self_send, sender_company);
 
 	ci_to = NetworkClientInfo::GetByClientID(client_id);
 	if (ci_to == nullptr) return NetworkRecvStatus::Okay;
@@ -1019,12 +1024,12 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerChat(Packet &p)
 		}
 	} else {
 		/* Display message from somebody else */
-		name = ci_to->client_name;
+		name = NetworkGetChatSenderName(ci_to, sender_company);
 		ci = ci_to;
 	}
 
 	if (ci != nullptr) {
-		NetworkTextMessage(action, GetDrawStringCompanyColour(ci->client_playas), self_send, name, msg, data);
+		NetworkTextMessage(action, GetDrawStringCompanyColour(sender_company), self_send, name, msg, data);
 	}
 	return NetworkRecvStatus::Okay;
 }

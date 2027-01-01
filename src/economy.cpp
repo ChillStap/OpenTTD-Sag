@@ -42,6 +42,7 @@
 #include "station_func.h"
 #include "vehicle_gui.h"
 #include "waypoint_base.h"
+#include "track_access.h"
 #include "economy_base.h"
 #include "core/pool_func.hpp"
 #include "core/backup_type.hpp"
@@ -56,6 +57,7 @@
 #include "company_cmd.h"
 #include "economy_cmd.h"
 #include "vehicle_cmd.h"
+#include "openttd.h"
 #include "script/api/script_event_types.hpp"
 #include "timer/timer.h"
 #include "timer/timer_game_calendar.h"
@@ -303,6 +305,31 @@ int UpdateCompanyRatingAndValue(Company *c, bool update)
 }
 
 /**
+ * Remove trains of other companies that are on rail tiles of a company being removed.
+ * This frees their rail reservations and removes the trains before the tiles are cleared,
+ * so no train is left on a tile that no longer exists and no stale reservation remains.
+ * @param old_owner The company being removed.
+ */
+static void RemoveTrainsOnRemovedCompanyTiles(Owner old_owner)
+{
+	std::vector<Train *> trains;
+	for (Vehicle *v : Vehicle::Iterate()) {
+		if (v->owner == old_owner || v->type != VehicleType::Train) continue;
+		if (!IsRailTileOwnedBy(v->tile, old_owner)) continue;
+		Train *front = Train::From(v->First());
+		if (std::find(trains.begin(), trains.end(), front) == trains.end()) trains.push_back(front);
+	}
+
+	for (Train *t : trains) {
+		if (t->IsFrontEngine() && !t->vehstatus.Test(VehState::Crashed)) {
+			FreeTrainTrackReservation(t);
+			UpdateSignalsInBuffer();
+		}
+		delete t;
+	}
+}
+
+/**
  * Change the ownership of all the items of a company.
  * @param old_owner The company that gets removed.
  * @param new_owner The company to merge to, or INVALID_OWNER to remove the company.
@@ -313,6 +340,12 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 	 * the client. This is needed as it needs to know whether "you" really
 	 * are the current local company. */
 	AutoRestoreBackup cur_company(_current_company, old_owner);
+	/* If the company we are acting as or acting from is removed, return to our own company first. */
+	if (IsActingAsOtherCompany() && (old_owner == _local_company || old_owner == GetHomeCompany())) {
+		Backup<CompanyID> cur_company2(_current_company, _local_company);
+		StopActingAsCompany();
+		cur_company2.Restore();
+	}
 	/* In all cases, make spectators of clients connected to that company */
 	if (_networking) NetworkClientsToSpectators(old_owner);
 	if (old_owner == _local_company) {
@@ -331,6 +364,15 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 	}
 
 	assert(old_owner != new_owner);
+
+	/* Transfer shares owned by the old company to the new owner, or release them. */
+	for (Company *c : Company::Iterate()) {
+		for (auto &share_owner : c->share_owners) {
+			if (share_owner == old_owner) {
+				share_owner = Company::IsValidID(new_owner) ? new_owner : INVALID_OWNER;
+			}
+		}
+	}
 
 	/* Temporarily increase the company's money, to be sure that
 	 * removing their property doesn't fail because of lack of money.
@@ -382,11 +424,20 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 		}
 	}
 
+	/* Remove other companies' trains from the track of a company that is about to be removed. */
+	if (new_owner == INVALID_OWNER) RemoveTrainsOnRemovedCompanyTiles(old_owner);
+
 	{
 		for (Vehicle *v : Vehicle::Iterate()) {
 			if (v->owner == old_owner && IsCompanyBuildableVehicleType(v->type)) {
 				if (new_owner == INVALID_OWNER) {
-					if (v->Previous() == nullptr) delete v;
+					if (v->Previous() == nullptr) {
+						if (v->type == VehicleType::Train && !v->vehstatus.Test(VehState::Crashed)) {
+							Train *t = Train::From(v);
+							if (t->IsFrontEngine()) FreeTrainTrackReservation(t); // free reservations on other companies' track
+						}
+						delete v;
+					}
 				} else {
 					if (v->IsEngineCountable()) GroupStatistics::CountEngine(v, -1);
 					if (v->IsPrimaryVehicle()) GroupStatistics::CountVehicle(v, -1);
@@ -462,6 +513,22 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 		if (new_owner != INVALID_OWNER) GroupStatistics::UpdateAutoreplace(new_owner);
 	}
 
+	/* Track access granted by the old company moves with its track to the new owner.
+	 * Grants that the old company received end. */
+	if (new_owner != INVALID_OWNER) {
+		TrackAccessGrants grants;
+		for (const Company *company : Company::Iterate()) {
+			grants.granted_to[company->index.base()] = company->track_access;
+			grants.granted_by[company->index.base()] = company->track_access_by;
+		}
+		TransferTrackAccessGrants(old_owner, new_owner, grants);
+		for (Company *company : Company::Iterate()) {
+			company->track_access = grants.granted_to[company->index.base()];
+			company->track_access_by = grants.granted_by[company->index.base()];
+		}
+		InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
+	}
+
 	/*  Change ownership of tiles */
 	{
 		for (const auto tile : Map::Iterate()) {
@@ -480,6 +547,25 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 					}
 				} else if (IsLevelCrossingTile(tile) && IsTileOwner(tile, new_owner)) {
 					UpdateLevelCrossing(tile);
+				}
+			}
+		}
+
+		if (new_owner == INVALID_OWNER) {
+			/* Flush changes from clearing the old company's tiles before updating related companies. */
+			UpdateSignalsInBuffer();
+
+			/* The old company is removed, so signal blocks shared with it change for other companies. */
+			for (const auto tile : Map::Iterate()) {
+				if (IsTileType(tile, TileType::Railway) && HasSignals(tile)) {
+					Owner owner = GetTileOwner(tile);
+					if (!Company::IsValidID(owner) || owner == old_owner || !RailOwnersShareSignalBlock(owner, old_owner)) continue;
+					for (Track track : GetTrackBits(tile)) {
+						if (IsSignalPresent(tile, SignalOnTrack(track))) SetSignalsOnBothDir(tile, track, owner);
+					}
+				} else if (IsLevelCrossingTile(tile)) {
+					Owner owner = GetTileOwner(tile);
+					if (Company::IsValidID(owner) && owner != old_owner && RailOwnersShareSignalBlock(owner, old_owner)) UpdateLevelCrossing(tile);
 				}
 			}
 		}
@@ -1960,15 +2046,87 @@ static const IntervalTimer<TimerGameCalendar> _calendar_inflation_monthly({Timer
 	}
 });
 
+/** Companies pay the monthly rent for track access to the track owner. */
+static void CompaniesPayTrackAccessRent()
+{
+	if (!_settings_game.economy.track_access) return;
+	for (const Company *renter : Company::Iterate()) {
+		for (CompanyID owner = CompanyID::Begin(); owner < MAX_COMPANIES; ++owner) {
+			if (!renter->track_access_by.Test(owner) || !Company::IsValidID(owner)) continue;
+			SubtractMoneyFromCompany(renter->index, CommandCost(ExpensesType::Other, TRACK_ACCESS_MONTHLY_RENT));
+			SubtractMoneyFromCompany(owner, CommandCost(ExpensesType::Other, -TRACK_ACCESS_MONTHLY_RENT));
+		}
+	}
+}
+
+/** Pay monthly dividends to companies that own shares. */
+static void CompaniesPayShareDividends()
+{
+	if (!_settings_game.economy.company_shares) return;
+	for (Company *c : Company::Iterate()) PayShareDividends(c);
+}
+
+/**
+ * Check whether AI companies may trade shares this month.
+ * In a network game, only the server may trade shares, and only when AI
+ * companies are allowed in multiplayer. Single-player games always allow it.
+ * @param networking Whether this is a network game.
+ * @param network_server Whether this game instance is the network server.
+ * @param ai_in_multiplayer Whether AI companies are allowed in multiplayer.
+ * @param company_shares Whether company shares are enabled.
+ * @return \c true if AI companies may trade shares this month.
+ */
+bool CanRunMonthlyAITradeShares(bool networking, bool network_server, bool ai_in_multiplayer, bool company_shares)
+{
+	if (!company_shares) return false;
+	if (networking && (!network_server || !ai_in_multiplayer)) return false;
+	return true;
+}
+
+/** Let AI companies trade shares once a month. */
+static void CompaniesAITradeShares()
+{
+	if (!CanRunMonthlyAITradeShares(_networking, _network_server, _settings_game.ai.ai_in_multiplayer, _settings_game.economy.company_shares)) return;
+
+	for (const Company *c : Company::Iterate()) {
+		const AIShareDecision decision = DecideAIShareTrade(c);
+		if (decision.action == AIShareAction::None) continue;
+		AutoRestoreBackup cur_company(_current_company, c->index);
+		if (decision.action == AIShareAction::Buy) {
+			Command<Commands::BuyShareInCompany>::Post(decision.target, decision.count);
+		} else {
+			Command<Commands::SellShareInCompany>::Post(decision.target, decision.count);
+		}
+	}
+}
+
 /**
  * Every economy month update of company economic data, plus economy fluctuations.
  */
-static const IntervalTimer<TimerGameEconomy> _economy_companies_monthly({ TimerGameEconomy::Trigger::Month, TimerGameEconomy::Priority::Company }, [](auto)
+void EconomyCompaniesMonthly()
 {
 	CompaniesGenStatistics();
 	CompaniesPayInterest();
+	CompaniesPayTrackAccessRent();
+	CompaniesPayShareDividends();
+	CompaniesAITradeShares();
 	HandleEconomyFluctuations();
+}
+
+/** Economy monthly timer for company economic data. */
+static const IntervalTimer<TimerGameEconomy> _economy_companies_monthly({ TimerGameEconomy::Trigger::Month, TimerGameEconomy::Priority::Company }, [](auto)
+{
+	EconomyCompaniesMonthly();
 });
+
+/**
+ * Get the period of the company economy monthly timer.
+ * @return The timer period.
+ */
+TimerGameEconomy::TPeriod GetEconomyCompaniesMonthlyTimerPeriod()
+{
+	return _economy_companies_monthly.period;
+}
 
 static void DoAcquireCompany(Company *c, bool hostile_takeover)
 {
@@ -2011,14 +2169,18 @@ CommandCost CmdBuyCompany(DoCommandFlags flags, CompanyID target_company, bool h
 	Company *c = Company::GetIfValid(target_company);
 	if (c == nullptr) return CMD_ERROR;
 
+	/* A company controlled through shares can only be bought by its controller. */
+	const CompanyID controller = GetControllingCompany(target_company);
+	if (Company::IsValidID(controller) && controller != _current_company) return CommandCost(STR_ERROR_COMPANY_CONTROLLED_BY_OTHER);
+
 	/* If you do a hostile takeover but the company went bankrupt, buy it via bankruptcy rules. */
 	if (hostile_takeover && c->bankrupt_asked.Test(_current_company)) hostile_takeover = false;
 
 	/* Disable takeovers when not asked */
 	if (!hostile_takeover && !c->bankrupt_asked.Test(_current_company)) return CMD_ERROR;
 
-	/* Only allow hostile takeover of AI companies and when in single player */
-	if (hostile_takeover && !c->is_ai) return CMD_ERROR;
+	/* Only allow hostile takeover of AI companies or controlled companies, and only in single player */
+	if (hostile_takeover && !c->is_ai && !DoesCompanyControl(_current_company, target_company)) return CMD_ERROR;
 	if (hostile_takeover && _networking) return CMD_ERROR;
 
 	/* Disable taking over the local company in singleplayer mode */
@@ -2039,4 +2201,146 @@ CommandCost CmdBuyCompany(DoCommandFlags flags, CompanyID target_company, bool h
 		DoAcquireCompany(c, hostile_takeover);
 	}
 	return cost;
+}
+
+/**
+ * Report a share purchase that makes a company a major shareholder or gives
+ * it control of another company.
+ * @param target Company whose shares were bought.
+ * @param buyer Company that bought the shares.
+ * @param owned Shares the buyer owns in the target after the purchase.
+ */
+static void AddShareControlNews(const Company *target, const Company *buyer, uint owned)
+{
+	if (_game_mode == GameMode::Menu) return;
+
+	StringID title;
+	StringID description;
+	if (owned >= COMPANY_CONTROL_SHARES) {
+		title = STR_NEWS_COMPANY_SHARE_CONTROL_TITLE;
+		description = STR_NEWS_COMPANY_SHARE_CONTROL_DESCRIPTION;
+	} else if (owned >= COMPANY_NEAR_CONTROL_SHARES) {
+		title = STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_TITLE;
+		description = STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_DESCRIPTION;
+	} else {
+		return;
+	}
+
+	auto cni = std::make_unique<CompanyNewsInformation>(title, target, buyer);
+	EncodedString headline = GetEncodedString(description, cni->other_company_name, owned, cni->company_name);
+	AddCompanyNewsItem(std::move(headline), std::move(cni));
+}
+
+/**
+ * Move a share trade amount from the Other expense line into the share trading line.
+ * The command system books the cost of a command to the acting company after the command runs.
+ * @param company Acting company.
+ * @param cost Cost returned by the command; negative for income.
+ */
+static void RecordShareTrade(Company *company, Money cost)
+{
+	company->yearly_expenses[0][ExpensesType::Other] -= cost;
+	company->share_trading[0] += cost;
+}
+
+/**
+ * Buy up to a number of 1% shares in another company.
+ * @param flags operation to perform
+ * @param target_company company to buy the shares from
+ * @param count maximum number of shares to buy
+ * @return the cost of this operation or an error
+ */
+CommandCost CmdBuyShareInCompany(DoCommandFlags flags, CompanyID target_company, uint8_t count)
+{
+	if (!_settings_game.economy.company_shares) return CommandCost(STR_ERROR_COMPANY_SHARES_DISABLED);
+	Company *c = Company::GetIfValid(target_company);
+	if (c == nullptr || count == 0) return CMD_ERROR;
+	/* Only AI companies can buy back their own unowned shares. */
+	const bool own_buyback = target_company == _current_company;
+	if (own_buyback && !c->is_ai) return CommandCost(STR_ERROR_SHARE_BUY_OWN_COMPANY);
+
+	const uint owned = GetAmountOwnedBy(c, _current_company);
+	if (owned >= MAX_COMPANY_SHARES) return CommandCost(STR_ERROR_SHARE_LIMIT_REACHED);
+	const uint available = GetAmountOwnedBy(c, INVALID_OWNER);
+	if (available == 0) return CommandCost(STR_ERROR_NO_SHARES_AVAILABLE);
+
+	const uint buy_count = std::min(static_cast<uint>(count), available);
+	/* AI companies may not gain control of companies that are not AI companies. */
+	if (!own_buyback && Company::IsValidAiID(_current_company) && !c->is_ai && owned + buy_count >= COMPANY_CONTROL_SHARES) {
+		return CommandCost(STR_ERROR_AI_CANNOT_CONTROL_HUMAN_COMPANY);
+	}
+	const Money total_cost = CalculateSharePrice(c) * buy_count;
+	CommandCost cost(ExpensesType::Other, total_cost);
+
+	if (flags.Test(DoCommandFlag::Execute)) {
+		uint remaining = buy_count;
+		for (auto &share_owner : c->share_owners) {
+			if (remaining == 0) break;
+			if (share_owner == INVALID_OWNER) {
+				share_owner = _current_company;
+				--remaining;
+			}
+		}
+		assert(remaining == 0);
+		/* A buyback pays from the company, so the payment does not return to it.
+		 * Remove the payment from the share capital so the share price stays the same. */
+		if (own_buyback) {
+			c->share_capital -= total_cost;
+		} else {
+			SubtractShareMoney(c, -total_cost, false);
+			c->share_capital += total_cost;
+		}
+		Company *actor = Company::GetIfValid(_current_company);
+		if (actor != nullptr) RecordShareTrade(actor, total_cost);
+
+		const uint new_owned = owned + buy_count;
+		if (!own_buyback && actor != nullptr && (!actor->is_ai || !c->is_ai)) {
+			if ((owned < COMPANY_CONTROL_SHARES && new_owned >= COMPANY_CONTROL_SHARES) ||
+					(owned < COMPANY_NEAR_CONTROL_SHARES && new_owned >= COMPANY_NEAR_CONTROL_SHARES)) {
+				AddShareControlNews(c, actor, new_owned);
+			}
+		}
+		SetWindowClassesDirty(WindowClass::Company);
+	}
+	return cost;
+}
+
+/**
+ * Sell up to a number of 1% shares in another company.
+ * @param flags operation to perform
+ * @param target_company company to sell the shares in
+ * @param count maximum number of shares to sell
+ * @return the income of this operation or an error
+ */
+CommandCost CmdSellShareInCompany(DoCommandFlags flags, CompanyID target_company, uint8_t count)
+{
+	if (!_settings_game.economy.company_shares) return CommandCost(STR_ERROR_COMPANY_SHARES_DISABLED);
+	Company *c = Company::GetIfValid(target_company);
+	if (c == nullptr || count == 0) return CMD_ERROR;
+	if (target_company == _current_company) return CommandCost(STR_ERROR_SHARE_SELL_OWN_COMPANY);
+
+	const uint owned = GetAmountOwnedBy(c, _current_company);
+	if (owned == 0) return CommandCost(STR_ERROR_DO_NOT_OWN_SHARES);
+
+	const uint sell_count = std::min(static_cast<uint>(count), owned);
+	const Money total_price = CalculateSharePrice(c) * sell_count;
+	if (!_settings_game.difficulty.infinite_money && c->money < total_price) return CommandCost(STR_ERROR_TARGET_COMPANY_CANNOT_AFFORD_SHARES);
+
+	if (flags.Test(DoCommandFlag::Execute)) {
+		uint remaining = sell_count;
+		for (auto &share_owner : c->share_owners) {
+			if (remaining == 0) break;
+			if (share_owner == _current_company) {
+				share_owner = INVALID_OWNER;
+				--remaining;
+			}
+		}
+		assert(remaining == 0);
+		SubtractShareMoney(c, total_price, false);
+		c->share_capital -= total_price;
+		Company *actor = Company::GetIfValid(_current_company);
+		if (actor != nullptr) RecordShareTrade(actor, -total_price);
+		SetWindowClassesDirty(WindowClass::Company);
+	}
+	return CommandCost(ExpensesType::Other, -total_price);
 }

@@ -522,6 +522,7 @@ add_files(
     tile_map.cpp
     tile_map.h
     tile_type.h
+    track_access.h
     tilearea.cpp
     tilearea_airport.h
     tilearea_airportlayout.h

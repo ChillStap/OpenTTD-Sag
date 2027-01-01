@@ -20,6 +20,7 @@ enum class Colours : uint8_t;
 CommandCost CmdCompanyCtrl(DoCommandFlags flags, CompanyCtrlAction cca, CompanyID company_id, CompanyRemoveReason reason, ClientID client_id);
 CommandCost CmdCompanyAllowListCtrl(DoCommandFlags flags, CompanyAllowListCtrlAction action, const std::string &public_key);
 CommandCost CmdGiveMoney(DoCommandFlags flags, Money money, CompanyID dest_company);
+CommandCost CmdSetTrackAccess(DoCommandFlags flags, CompanyID other_company, bool allow);
 CommandCost CmdRenameCompany(DoCommandFlags flags, const std::string &text);
 CommandCost CmdRenamePresident(DoCommandFlags flags, const std::string &text);
 CommandCost CmdSetCompanyManagerFace(DoCommandFlags flags, uint style, uint32_t bits);
@@ -28,6 +29,7 @@ CommandCost CmdSetCompanyColour(DoCommandFlags flags, LiveryScheme scheme, bool 
 DEF_CMD_TRAIT(Commands::CompanyControl, CmdCompanyCtrl, CommandFlags({CommandFlag::Spectator, CommandFlag::ClientID, CommandFlag::NoEst}), CommandType::ServerSetting)
 DEF_CMD_TRAIT(Commands::CompanyAllowListControl, CmdCompanyAllowListCtrl, CommandFlag::NoEst, CommandType::ServerSetting)
 DEF_CMD_TRAIT(Commands::GiveMoney, CmdGiveMoney, {}, CommandType::MoneyManagement)
+DEF_CMD_TRAIT(Commands::SetTrackAccess, CmdSetTrackAccess, {}, CommandType::MoneyManagement)
 DEF_CMD_TRAIT(Commands::RenameCompany, CmdRenameCompany, {}, CommandType::CompanySetting)
 DEF_CMD_TRAIT(Commands::RenamePresident, CmdRenamePresident, {}, CommandType::CompanySetting)
 DEF_CMD_TRAIT(Commands::SetCompanyManagerFace, CmdSetCompanyManagerFace, {}, CommandType::CompanySetting)

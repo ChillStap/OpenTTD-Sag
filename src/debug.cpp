@@ -101,7 +101,11 @@ void DebugPrint(Facility facility, Severity severity, std::string &&message)
 		fflush(*f);
 #endif
 	} else {
-		fmt::print(stderr, "{}dbg: [{}:{}] {}\n", GetLogPrefix(true), _debug_facilities[facility], severity, message);
+		const std::string line = fmt::format("{}dbg: [{}:{}] {}\n", GetLogPrefix(true), _debug_facilities[facility], severity, message);
+		/* stderr can be invalid in the Windows GUI build; ignore failed writes. */
+		const size_t written = fwrite(line.data(), 1, line.size(), stderr);
+		(void)written;
+		fflush(stderr);
 
 		if (_debug_remote_console.load()) {
 			/* Only add to the queue when there is at least one consumer of the data. */

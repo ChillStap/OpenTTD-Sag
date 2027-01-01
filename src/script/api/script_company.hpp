@@ -466,6 +466,90 @@ public:
 	 * @return Secondary colour of livery.
 	 */
 	static ScriptCompany::Colours GetSecondaryLiveryColour(LiveryScheme scheme);
+
+	/**
+	 * Grant or revoke track access to another company.
+	 * @param company The company that gets or loses access.
+	 * @param allow True to grant access, false to revoke access.
+	 * @game @pre ScriptCompanyMode::IsValid().
+	 * @game @pre ResolveCompanyID(company) != COMPANY_INVALID.
+	 * @game @pre company != COMPANY_SELF.
+	 * @return True if the action succeeded.
+	 */
+	static bool SetTrackAccess(ScriptCompany::CompanyID company, bool allow);
+
+	/**
+	 * Check if a company allows another company to use its rail track.
+	 * @param owner The company that owns the rail track.
+	 * @param renter The company that may use the rail track.
+	 * @return True if the owner granted track access to the renter, or false if either company is not valid.
+	 */
+	static bool HasTrackAccess(ScriptCompany::CompanyID owner, ScriptCompany::CompanyID renter);
+
+	/**
+	 * Buy another company.
+	 * @param company The company to buy.
+	 * @param hostile_takeover True to buy the company even if it did not ask to be bought.
+	 * @game @pre ScriptCompanyMode::IsValid().
+	 * @game @pre ResolveCompanyID(company) != COMPANY_INVALID.
+	 * @game @pre company != COMPANY_SELF.
+	 * @return True if the buyout succeeded.
+	 */
+	static bool BuyCompany(ScriptCompany::CompanyID company, bool hostile_takeover);
+
+	/**
+	 * Buy shares in another company.
+	 * @param company The company to buy shares in.
+	 * @param count The maximum number of shares to buy.
+	 * @game @pre ScriptCompanyMode::IsValid().
+	 * @game @pre ResolveCompanyID(company) != COMPANY_INVALID.
+	 * @game @pre company != COMPANY_SELF.
+	 * @game @pre count > 0 && count <= 75.
+	 * @return True if the purchase succeeded.
+	 */
+	static bool BuyShares(ScriptCompany::CompanyID company, int count);
+
+	/**
+	 * Sell shares in another company.
+	 * @param company The company to sell shares in.
+	 * @param count The maximum number of shares to sell.
+	 * @game @pre ScriptCompanyMode::IsValid().
+	 * @game @pre ResolveCompanyID(company) != COMPANY_INVALID.
+	 * @game @pre company != COMPANY_SELF.
+	 * @game @pre count > 0 && count <= 75.
+	 * @return True if the sale succeeded.
+	 */
+	static bool SellShares(ScriptCompany::CompanyID company, int count);
+
+	/**
+	 * Get the number of shares a company owns in another company.
+	 * @param company The company whose shares to check.
+	 * @param owner The company that owns the shares.
+	 * @return The number of shares owned, or 0 if either company is invalid.
+	 */
+	static int GetShareCount(ScriptCompany::CompanyID company, ScriptCompany::CompanyID owner);
+
+	/**
+	 * Get the number of shares in a company that no company owns.
+	 * @param company The company whose shares to check.
+	 * @return The number of unowned shares, or 0 if the company is invalid.
+	 */
+	static int GetUnownedShareCount(ScriptCompany::CompanyID company);
+
+	/**
+	 * Get the owning company of a share.
+	 * @param company The company whose share to check.
+	 * @param index The share index, from 0 to 74.
+	 * @return The owner, or COMPANY_INVALID if the share is unowned or invalid.
+	 */
+	static ScriptCompany::CompanyID GetShareOwner(ScriptCompany::CompanyID company, int index);
+
+	/**
+	 * Get the company that controls another company through shares.
+	 * @param company The company to check.
+	 * @return The controlling company, or COMPANY_INVALID if none controls it.
+	 */
+	static ScriptCompany::CompanyID GetControllingCompany(ScriptCompany::CompanyID company);
 };
 
 DECLARE_INCREMENT_DECREMENT_OPERATORS(ScriptCompany::CompanyID)

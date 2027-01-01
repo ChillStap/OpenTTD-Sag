@@ -1268,6 +1268,8 @@ void StateGameLoop()
 		NewsLoop();
 	}
 
+	/* Acting can start from a script during the game tick; sync the restored current company. */
+	if (IsActingAsOtherCompany() && _current_company != _local_company) _current_company = _local_company;
 	assert(IsLocalCompany());
 }
 
@@ -1373,6 +1375,8 @@ void GameLoop()
 		/* Singleplayer */
 		StateGameLoop();
 	}
+
+	ProcessDeferredActingChanges();
 
 	if (_pause_mode.None() && _display_opt.Test(DisplayOption::FullAnimation)) DoPaletteAnimations();
 

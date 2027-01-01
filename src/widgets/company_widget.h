@@ -25,6 +25,8 @@ enum CompanyWidgets : WidgetID {
 	WID_C_DESC_COMPANY_VALUE,         ///< Company value.
 	WID_C_DESC_INFRASTRUCTURE,        ///< Infrastructure.
 	WID_C_DESC_INFRASTRUCTURE_COUNTS, ///< Infrastructure count.
+	WID_C_DESC_SHARES_TITLE,          ///< Shares title.
+	WID_C_DESC_SHARES,                ///< Share summary.
 
 	WID_C_SELECT_BUTTONS,             ///< Selection widget for the button bar.
 	WID_C_NEW_FACE,                   ///< Button to make new face.
@@ -43,6 +45,14 @@ enum CompanyWidgets : WidgetID {
 
 	WID_C_SELECT_GIVE_MONEY,          ///< Selection widget for the give money button.
 	WID_C_GIVE_MONEY,                 ///< Button to give money.
+
+	WID_C_SELECT_TRACK_ACCESS,        ///< Selection widget for the track access button.
+	WID_C_TRACK_ACCESS,               ///< Button to grant or revoke track access.
+	WID_C_TRACK_ACCESS_VIEW,          ///< Button to open the track access overview.
+	WID_C_BUY_SHARE,                  ///< Button to buy shares.
+	WID_C_SELL_SHARE,                 ///< Button to sell shares.
+	WID_C_SELECT_ACT_AS_COMPANY,      ///< Selection widget for the act as company button.
+	WID_C_ACT_AS_COMPANY,             ///< Button to perform actions as this company.
 
 	WID_C_SELECT_HOSTILE_TAKEOVER,    ///< Selection widget for the hostile takeover button.
 	WID_C_HOSTILE_TAKEOVER,           ///< Button to hostile takeover another company.
@@ -124,6 +134,13 @@ enum CompanyInfrastructureWidgets : WidgetID {
 	WID_CI_CAPTION, ///< Caption of window.
 	WID_CI_LIST, ///< Infrastructure list.
 	WID_CI_SCROLLBAR, ///< Infrastructure list scrollbar.
+};
+
+/** Widgets of the #CompanyTrackAccessWindow class. */
+enum CompanyTrackAccessWidgets : WidgetID {
+	WID_CTA_CAPTION, ///< Caption of window.
+	WID_CTA_LIST, ///< Track access list.
+	WID_CTA_SCROLLBAR, ///< Track access list scrollbar.
 };
 
 /** Widgets of the #BuyCompanyWindow class. */

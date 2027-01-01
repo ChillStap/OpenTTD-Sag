@@ -128,6 +128,43 @@ struct CompanyProperties {
 	EngineRenewList all_engine_renew_list{}; ///< Engine renewals of this company for all vehicles.
 	EngineRenewList ungrouped_engine_renew_list{}; ///< Engine renewals of this company for ungrouped vehicles.
 	CompanySettings settings{}; ///< settings specific for each company
+
+	CompanyMask track_access{}; ///< Companies allowed to use this company's rail track.
+	CompanyMask track_access_by{}; ///< Companies that allowed this company to use their rail track.
+
+	std::array<Owner, MAX_COMPANY_SHARES> share_owners = [] {
+		std::array<Owner, MAX_COMPANY_SHARES> owners;
+		owners.fill(INVALID_OWNER);
+		return owners;
+	}(); ///< Owner of each 1% share, or #INVALID_OWNER if unowned.
+	Money share_capital = 0; ///< Net cash from share trades; does not change the share price.
+	std::array<Money, 3> share_trading{}; ///< Net cash from share trades for the last three years. Positive is a cost.
+	std::array<Money, 3> share_dividends{}; ///< Net cash from share dividends for the last three years. Positive is a cost.
+};
+
+/** A line in the share summary of the company window. */
+struct CompanyShareSummaryLine {
+	StringID string = INVALID_STRING_ID; ///< String to draw.
+	CompanyID company = INVALID_OWNER; ///< Company shown with {COMPANY}, or #INVALID_OWNER when the line has no company.
+	std::array<int64_t, 3> params{}; ///< Numeric string parameters.
+	uint8_t num_params = 0; ///< Number of numeric parameters used.
+};
+
+/** Type of a line in the track access window of a company. */
+enum class CompanyTrackAccessLineType : uint8_t {
+	Header, ///< Section header.
+	Company, ///< Company name.
+	None, ///< No entries in a section.
+	Value, ///< Line with a money value.
+	Note, ///< Informational note.
+};
+
+/** One line in the track access window of a company. */
+struct CompanyTrackAccessLine {
+	CompanyTrackAccessLineType type; ///< Kind of line.
+	StringID string = INVALID_STRING_ID; ///< String to draw, or #STR_NULL for a company name.
+	CompanyID company = INVALID_OWNER; ///< Company shown on a Company line.
+	Money money = 0; ///< Money value shown on a Value line.
 };
 
 struct Company : CompanyProperties, CompanyPool::PoolItem<&_company_pool> {
@@ -200,8 +237,50 @@ struct Company : CompanyProperties, CompanyPool::PoolItem<&_company_pool> {
 	static void PostDestructor(size_t index);
 };
 
+/** Fixed monthly rent paid by a company that uses another company's rail track. */
+static constexpr Money TRACK_ACCESS_MONTHLY_RENT = 1000;
+
+/**
+ * Check if \a user may run trains on the rail track owned by \a tile_owner.
+ * @param tile_owner The owner of the rail tile.
+ * @param user The company that wants to use the tile.
+ * @return \c true iff the tile may be used.
+ */
+inline bool CanCompanyUseRailTile(Owner tile_owner, Owner user)
+{
+	if (tile_owner == user) return true;
+	if (!Company::IsValidID(tile_owner) || !Company::IsValidID(user)) return false;
+	if (!_settings_game.economy.track_access) return false;
+	return Company::Get(tile_owner)->track_access.Test(user);
+}
+
+/**
+ * Check if rail tiles owned by \a a and \a b belong to the same signal block.
+ * The relation is symmetric so every signal update sees the same block.
+ * @return \c true iff the tiles must be treated as one signal block.
+ */
+inline bool RailOwnersShareSignalBlock(Owner a, Owner b)
+{
+	if (a == b) return true;
+	if (!Company::IsValidID(a) || !Company::IsValidID(b)) return false;
+	if (!_settings_game.economy.track_access) return false;
+	return Company::Get(a)->track_access.Test(b) || Company::Get(b)->track_access.Test(a);
+}
+
 Money CalculateCompanyValue(const Company *c, bool including_loan = true);
 Money CalculateHostileTakeoverValue(const Company *c);
+Money CalculateSharePrice(const Company *c);
+Money CalculateShareDividend(const Company *c);
+Money PayShareDividends(Company *c);
+void SubtractShareMoney(Company *company, Money cost, bool dividends);
+void MoveShareFinancesToPreviousYear(Company *c);
+uint GetAmountOwnedBy(const Company *c, Owner owner);
+bool DoesCompanyControl(CompanyID owner, CompanyID target);
+CompanyID GetControllingCompany(CompanyID target);
+std::vector<CompanyShareSummaryLine> GetCompanyShareSummary(const Company *c, CompanyID viewer);
+std::string GetCompanyShareSummaryLineText(const CompanyShareSummaryLine &line);
+std::vector<CompanyTrackAccessLine> GetCompanyTrackAccessSummary(const Company *c);
+std::string GetCompanyTrackAccessLineText(const CompanyTrackAccessLine &line);
 
 extern uint _cur_company_tick_index;
 

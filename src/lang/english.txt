@@ -907,6 +907,10 @@ STR_NEWS_COMPANY_BANKRUPT_TITLE                                 :{BIG_FONT}{BLAC
 STR_NEWS_COMPANY_BANKRUPT_DESCRIPTION                           :{BIG_FONT}{BLACK}{RAW_STRING} has been closed down by creditors and all assets sold off!
 STR_NEWS_COMPANY_LAUNCH_TITLE                                   :{BIG_FONT}{BLACK}New transport company launched!
 STR_NEWS_COMPANY_LAUNCH_DESCRIPTION                             :{BIG_FONT}{BLACK}{RAW_STRING} starts construction near {TOWN}!
+STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_TITLE                       :{BIG_FONT}{BLACK}Major shareholder!
+STR_NEWS_COMPANY_SHARE_NEAR_CONTROL_DESCRIPTION                 :{BIG_FONT}{BLACK}{RAW_STRING} now owns {NUM} shares in {RAW_STRING}, near control!
+STR_NEWS_COMPANY_SHARE_CONTROL_TITLE                            :{BIG_FONT}{BLACK}Share control!
+STR_NEWS_COMPANY_SHARE_CONTROL_DESCRIPTION                      :{BIG_FONT}{BLACK}{RAW_STRING} now owns {NUM} shares in {RAW_STRING} and controls it!
 STR_NEWS_MERGER_TAKEOVER_TITLE                                  :{BIG_FONT}{BLACK}{RAW_STRING} has been taken over by {RAW_STRING} for an undisclosed amount!
 STR_PRESIDENT_NAME_MANAGER                                      :{BLACK}{PRESIDENT_NAME}{}(Manager)
 
@@ -1505,6 +1509,12 @@ STR_CONFIG_SETTING_ALLOW_FUND_ROAD_HELPTEXT                     :Allow companies
 
 STR_CONFIG_SETTING_ALLOW_GIVE_MONEY                             :Allow sending money to other companies: {STRING2}
 STR_CONFIG_SETTING_ALLOW_GIVE_MONEY_HELPTEXT                    :Allow transfer of money between companies in multiplayer mode
+
+STR_CONFIG_SETTING_TRACK_ACCESS                                 :Allow leasing rail track access to other companies: {STRING2}
+STR_CONFIG_SETTING_TRACK_ACCESS_HELPTEXT                        :Allow a company to let other companies run trains on its rail track for a fixed monthly rent. When off, new grants are blocked and existing grants have no effect
+
+STR_CONFIG_SETTING_COMPANY_SHARES                               :Allow buying and selling shares in other companies: {STRING2}
+STR_CONFIG_SETTING_COMPANY_SHARES_HELPTEXT                      :Allow companies to buy up to 75% of another company's shares. A majority of shares gives control of the company. Turn off to disable share trading and control in games with AI companies
 
 STR_CONFIG_SETTING_FREIGHT_TRAINS                               :Weight multiplier for freight to simulate heavy trains: {STRING2}
 STR_CONFIG_SETTING_FREIGHT_TRAINS_HELPTEXT                      :Set the impact of carrying freight in trains. A higher value makes carrying freight more demanding for trains, especially at hills
@@ -2708,6 +2718,8 @@ STR_NETWORK_MESSAGE_CLIENT_COMPANY_NEW                          :*** {RAW_STRING
 STR_NETWORK_MESSAGE_CLIENT_LEFT                                 :*** {RAW_STRING} has left the game ({STRING})
 STR_NETWORK_MESSAGE_NAME_CHANGE                                 :*** {RAW_STRING} has changed their name to {RAW_STRING}
 STR_NETWORK_MESSAGE_GIVE_MONEY                                  :*** {RAW_STRING} gave {CURRENCY_LONG} to {RAW_STRING}
+STR_NETWORK_MESSAGE_TRACK_ACCESS_GRANTED                        :*** {RAW_STRING} gave track access to {RAW_STRING}
+STR_NETWORK_MESSAGE_TRACK_ACCESS_REVOKED                        :*** {RAW_STRING} revoked track access from {RAW_STRING}
 STR_NETWORK_MESSAGE_SERVER_SHUTDOWN                             :The server closed the session
 STR_NETWORK_MESSAGE_SERVER_REBOOT                               :The server is restarting...{}{}Please wait...
 STR_NETWORK_MESSAGE_KICKED                                      :*** {RAW_STRING} was kicked. Reason: ({RAW_STRING})
@@ -4056,6 +4068,8 @@ STR_FINANCES_BORROW_TOOLTIP                                     :{BLACK}Increase
 STR_FINANCES_REPAY_BUTTON                                       :{BLACK}Repay {CURRENCY_LONG}
 STR_FINANCES_REPAY_TOOLTIP                                      :{BLACK}Repay part of loan. Ctrl+Click to repay as much loan as possible
 STR_FINANCES_INFRASTRUCTURE_BUTTON                              :{BLACK}Infrastructure
+STR_FINANCES_SECTION_SHARE_DIVIDENDS                            :{GOLD}Share Dividends
+STR_FINANCES_SECTION_SHARE_TRADING                              :{GOLD}Share Trading
 
 # Company view
 STR_COMPANY_VIEW_CAPTION                                        :{WHITE}{COMPANY} {BLACK}{COMPANY_NUM}
@@ -4089,6 +4103,44 @@ STR_COMPANY_VIEW_INFRASTRUCTURE_BUTTON                          :{BLACK}Details
 STR_COMPANY_VIEW_INFRASTRUCTURE_TOOLTIP                         :{BLACK}View detailed infrastructure counts
 STR_COMPANY_VIEW_GIVE_MONEY_BUTTON                              :{BLACK}Give money
 STR_COMPANY_VIEW_GIVE_MONEY_TOOLTIP                             :{BLACK}Give money to this company
+STR_COMPANY_VIEW_TRACK_ACCESS_GRANT                             :{BLACK}Grant track access
+STR_COMPANY_VIEW_TRACK_ACCESS_REVOKE                            :{BLACK}Revoke track access
+STR_COMPANY_VIEW_TRACK_ACCESS_TOOLTIP                           :{BLACK}Allow or stop this company from using your rail track
+STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_BUTTON                       :{BLACK}Track access
+STR_COMPANY_VIEW_TRACK_ACCESS_VIEW_TOOLTIP                      :{BLACK}View who may use this company's track and whose track it may use
+STR_COMPANY_VIEW_SHARES_TITLE                                   :{GOLD}Shares:
+STR_COMPANY_VIEW_SHARES_CONTROL_STATUS                          :{WHITE}Control needs {NUM} shares ({NUM}.{NUM}%)
+STR_COMPANY_VIEW_SHARES_OWNED                                   :{WHITE}You own {NUM} shares
+STR_COMPANY_VIEW_SHARES_OWNED_ONE                               :{WHITE}You own 1 share
+STR_COMPANY_VIEW_SHARES_OTHER_OWNER                             :{WHITE}{COMPANY} (#{NUM}) owns {NUM} shares
+STR_COMPANY_VIEW_SHARES_OTHER_OWNER_ONE                         :{WHITE}{COMPANY} (#{NUM}) owns 1 share
+STR_COMPANY_VIEW_SHARES_CONTROLLED_BY                           :{WHITE}Controlled by {COMPANY} (#{NUM})
+STR_COMPANY_VIEW_SHARES_NO_CONTROLLER                           :{WHITE}Not controlled by another company
+STR_COMPANY_VIEW_SHARES_PRICE                                   :{WHITE}Price per share (1%): {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_BUY_COST                                :{WHITE}Cost for {NUM} shares: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_BUY_COST_ONE                            :{WHITE}Cost for 1 share: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_SELL_COST                               :{WHITE}Value of {NUM} shares: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_SELL_COST_ONE                           :{WHITE}Value of 1 share: {CURRENCY_LONG}
+STR_COMPANY_VIEW_SHARES_UNOWNED                                 :{WHITE}{NUM}.{NUM}% unowned ({NUM} shares)
+STR_COMPANY_VIEW_SHARES_UNOWNED_ONE                             :{WHITE}{NUM}.{NUM}% unowned (1 share)
+STR_COMPANY_VIEW_BUY_SHARE_BUTTON                               :{BLACK}Buy shares
+STR_COMPANY_VIEW_BUY_SHARE_TOOLTIP                              :{BLACK}Buy up to 5 shares (1% each) in this company. Hold Ctrl for 1 share, Shift for the maximum
+STR_COMPANY_VIEW_SELL_SHARE_BUTTON                              :{BLACK}Sell shares
+STR_COMPANY_VIEW_SELL_SHARE_TOOLTIP                             :{BLACK}Sell up to 5 shares (1% each) in this company. Hold Ctrl for 1 share, Shift for all your shares
+STR_COMPANY_VIEW_SELL_CONTROL_CAPTION                           :Sell shares and lose control?
+STR_COMPANY_VIEW_SELL_CONTROL_QUERY                             :{YELLOW}Selling these shares will take your ownership below {NUM} shares. Your company will lose control of this company. Continue?
+STR_COMPANY_VIEW_BUY_CONFIRM_CAPTION                            :Confirm share purchase
+STR_COMPANY_VIEW_BUY_CONFIRM_QUERY                              :{WHITE}Buying {NUM} shares will cost {CURRENCY_LONG}. Do you want to continue?
+STR_COMPANY_VIEW_BUY_CONFIRM_QUERY_ONE                          :{WHITE}Buying 1 share will cost {CURRENCY_LONG}. Do you want to continue?
+STR_COMPANY_VIEW_SHARES_DISABLED_TOOLTIP                        :{BLACK}Company share trading is turned off in the settings
+STR_COMPANY_VIEW_SHARES_UNAVAILABLE_TOOLTIP                     :{BLACK}Share trading is not available for you
+STR_COMPANY_VIEW_SHARES_OWN_COMPANY_TOOLTIP                     :{BLACK}You cannot trade shares in your own company
+STR_COMPANY_VIEW_SHARES_NO_UNOWNED_TOOLTIP                      :{BLACK}No unowned shares are available to buy
+STR_COMPANY_VIEW_SHARES_NONE_OWNED_TOOLTIP                      :{BLACK}You do not own any shares in this company
+STR_COMPANY_VIEW_PERFORM_ACTIONS                                :{BLACK}Perform actions as this company
+STR_COMPANY_VIEW_PERFORM_ACTIONS_TOOLTIP                        :{BLACK}Control this company as if it were your own. Requires a majority of shares
+STR_COMPANY_VIEW_STOP_ACTIONS                                   :{BLACK}Stop performing actions
+STR_COMPANY_VIEW_STOP_ACTIONS_TOOLTIP                           :{BLACK}Return to your own company
 STR_COMPANY_VIEW_HOSTILE_TAKEOVER_BUTTON                        :{BLACK}Hostile takeover
 STR_COMPANY_VIEW_HOSTILE_TAKEOVER_TOOLTIP                       :{BLACK}Do a hostile takeover of this company
 
@@ -4121,6 +4173,15 @@ STR_COMPANY_INFRASTRUCTURE_VIEW_STATIONS                        :{WHITE}Station 
 STR_COMPANY_INFRASTRUCTURE_VIEW_AIRPORTS                        :{WHITE}Airports
 STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_YEAR                      :{WHITE}{CURRENCY_LONG}/year
 STR_COMPANY_INFRASTRUCTURE_VIEW_TOTAL_PERIOD                    :{WHITE}{CURRENCY_LONG}/period
+
+# Company track access window
+STR_COMPANY_TRACK_ACCESS_VIEW_CAPTION                           :{WHITE}Track access of {COMPANY}
+STR_COMPANY_TRACK_ACCESS_VIEW_ALLOWED_SECT                      :{GOLD}Companies allowed on this track:
+STR_COMPANY_TRACK_ACCESS_VIEW_USES_SECT                         :{GOLD}Track this company may use:
+STR_COMPANY_TRACK_ACCESS_VIEW_NONE                              :{WHITE}None
+STR_COMPANY_TRACK_ACCESS_VIEW_RENT_RECEIVED                     :{WHITE}Monthly rent received: {CURRENCY_LONG}
+STR_COMPANY_TRACK_ACCESS_VIEW_RENT_PAID                         :{WHITE}Monthly rent paid: {CURRENCY_LONG}
+STR_COMPANY_TRACK_ACCESS_VIEW_DISABLED                          :{ORANGE}Track access is turned off in the settings
 
 # Industry directory
 STR_INDUSTRY_DIRECTORY_CAPTION                                  :{WHITE}Industries ({COMMA} of {COMMA})
@@ -5190,6 +5251,25 @@ STR_ERROR_CURRENCY_REQUIRED                                     :{CURRENCY_LONG}
 STR_ERROR_CAN_T_REPAY_LOAN                                      :Can't repay loan...
 STR_ERROR_INSUFFICIENT_FUNDS                                    :Can't give away money that is loaned from the bank...
 STR_ERROR_CAN_T_GIVE_MONEY                                      :Can't give away money to this company...
+STR_ERROR_CAN_T_SET_TRACK_ACCESS                                :Can't change track access...
+STR_ERROR_TRACK_ACCESS_IN_USE                                   :Can't revoke track access while trains of this company are using or may still use your track...
+STR_ERROR_TRACK_ACCESS_TRAIN_ON_TRACK                           :Can't revoke track access: {VEHICLE} is on your rail track...
+STR_ERROR_TRACK_ACCESS_TRAIN_RESERVATION                        :Can't revoke track access: {VEHICLE} has a reservation on your rail track...
+STR_ERROR_TRACK_ACCESS_TRAIN_WAYPOINT_ORDER                     :Can't revoke track access: {VEHICLE} has an order to your rail waypoint...
+STR_ERROR_TRACK_ACCESS_DISABLED                                 :Track access is turned off in the settings...
+STR_ERROR_CAN_T_BUY_25_SHARE_IN_THIS                            :Can't buy shares in this company...
+STR_ERROR_CAN_T_SELL_25_SHARE_IN_COMPANY                        :Can't sell shares in this company...
+STR_ERROR_SHARE_BUY_OWN_COMPANY                                 :you cannot buy shares in your own company
+STR_ERROR_SHARE_SELL_OWN_COMPANY                                :you cannot sell shares in your own company
+STR_ERROR_SHARE_LIMIT_REACHED                                   :you already own the maximum number of shares in this company
+STR_ERROR_NO_SHARES_AVAILABLE                                   :no shares are available in this company
+STR_ERROR_DO_NOT_OWN_SHARES                                     :you do not own any shares in this company
+STR_ERROR_COMPANY_SHARES_DISABLED                               :company shares are turned off in the settings
+STR_ERROR_TARGET_COMPANY_CANNOT_AFFORD_SHARES                   :target company cannot afford to buy back its shares
+STR_ERROR_AI_CANNOT_CONTROL_HUMAN_COMPANY                       :AI companies cannot gain control of a player company
+STR_ERROR_COMPANY_CONTROLLED_BY_OTHER                           :company is controlled by another company
+STR_ERROR_CANNOT_GIVE_MONEY_WHILE_ACTING                        :cannot give money to your own company while acting as another company
+STR_ERROR_CANNOT_TAKE_LOAN_WHILE_ACTING                         :cannot take a loan while acting as another company
 STR_ERROR_CAN_T_BUY_COMPANY                                     :Can't buy company...
 STR_ERROR_CAN_T_BUILD_COMPANY_HEADQUARTERS                      :Can't build company headquarters...
 

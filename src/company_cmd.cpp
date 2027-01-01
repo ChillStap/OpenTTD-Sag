@@ -42,6 +42,13 @@
 #include "timer/timer_game_tick.h"
 #include "timer/timer_window.h"
 #include "road_gui.h"
+#include "train.h"
+#include "pbs.h"
+#include "pathfinder/follow_track.hpp"
+#include "road_map.h"
+#include "station_map.h"
+#include "tunnelbridge_map.h"
+#include "waypoint_base.h"
 
 #include "widgets/company_widget.h"
 #include "widgets/statusbar_widget.h"
@@ -56,6 +63,8 @@ void UpdateObjectColours(const Company *c);
 
 CompanyID _local_company;   ///< Company controlled by the human player at this client. Can also be #COMPANY_SPECTATOR.
 CompanyID _current_company; ///< Company currently doing an action.
+static CompanyID _home_company = INVALID_OWNER; ///< Own company of the local player while acting as another company.
+static bool _stop_acting_deferred = false; ///< Stop acting once the game tick is finished.
 TypedIndexContainer<std::array<Colours, MAX_COMPANIES>, CompanyID> _company_colours; ///< NOSAVE: can be determined from company structs.
 std::string _company_manager_face; ///< for company manager face storage in openttd.cfg
 uint _cur_company_tick_index;             ///< used to generate a name for one company that doesn't have a name yet per tick
@@ -85,6 +94,16 @@ Company::Company(CompanyID index, StringID name_1, bool is_ai) : CompanyPool::Po
 Company::~Company()
 {
 	if (CleaningPool()) return;
+
+	/* Remove all track access grants that involve this company. */
+	for (Company *c : Company::Iterate()) {
+		c->track_access.Reset(this->index);
+		c->track_access_by.Reset(this->index);
+		for (auto &share_owner : c->share_owners) {
+			if (share_owner == this->index) share_owner = INVALID_OWNER;
+		}
+	}
+	InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
 
 	CloseCompanyWindows(this->index);
 }
@@ -125,6 +144,9 @@ void SetLocalCompany(CompanyID new_company, bool switching_game)
 	/* company could also be COMPANY_SPECTATOR or OWNER_NONE */
 	assert(Company::IsValidID(new_company) || new_company == COMPANY_SPECTATOR || new_company == OWNER_NONE);
 
+	_home_company = INVALID_OWNER;
+	_stop_acting_deferred = false;
+
 	/* If actually changing to another company, several windows need closing */
 	bool switching_company = _local_company != new_company;
 
@@ -156,6 +178,479 @@ void SetLocalCompany(CompanyID new_company, bool switching_game)
 		InvalidateWindowClassesData(WindowClass::CompanyLivery, -1);
 		ResetVehicleColourMap();
 	}
+}
+
+/**
+ * Get the number of shares owned by a company.
+ * @param c Company whose shares to count.
+ * @param owner Share owner to count.
+ * @return Number of shares owned by \a owner.
+ */
+uint GetAmountOwnedBy(const Company *c, Owner owner)
+{
+	return static_cast<uint>(std::count(c->share_owners.begin(), c->share_owners.end(), owner));
+}
+
+/**
+ * Check if one company controls another company through shares.
+ * @param owner Company that wants to control.
+ * @param target Company to control.
+ * @return \c true if \a owner controls \a target.
+ */
+bool DoesCompanyControl(CompanyID owner, CompanyID target)
+{
+	if (!Company::IsValidID(owner) || !Company::IsValidID(target)) return false;
+	if (owner == target) return true;
+	if (!_settings_game.economy.company_shares) return false;
+	/* AI companies may not control companies that are not AI companies. */
+	if (Company::Get(owner)->is_ai && !Company::Get(target)->is_ai) return false;
+	return GetAmountOwnedBy(Company::Get(target), owner) >= COMPANY_CONTROL_SHARES;
+}
+
+/**
+ * Calculate the price of one 1% share in a company.
+ * A share costs 1% of the company value.
+ * @param c Company whose share to price.
+ * @return Price of one 1% share.
+ */
+Money CalculateSharePrice(const Company *c)
+{
+	const Money value = CalculateCompanyValue(c) - c->share_capital;
+	return std::max<Money>(1, value / (COMPANY_TOTAL_SHARES));
+}
+
+/**
+ * Calculate the dividend paid for each owned share in a company per month.
+ * @param c Company whose shares to pay a dividend on.
+ * @return The dividend per share, at least 1.
+ */
+Money CalculateShareDividend(const Company *c)
+{
+	return std::max<Money>(1, CalculateSharePrice(c) / 100);
+}
+
+/**
+ * Subtract money from a company for share trading or share dividends and
+ * record it for the finances window.
+ * @param company Company that pays or receives money.
+ * @param cost Amount to subtract; a negative amount adds money.
+ * @param dividends \c true to record share dividends, \c false for share trading.
+ */
+void SubtractShareMoney(Company *company, Money cost, bool dividends)
+{
+	if (company == nullptr || cost == 0) return;
+	company->money -= cost;
+	if (dividends) {
+		company->share_dividends[0] += cost;
+	} else {
+		company->share_trading[0] += cost;
+	}
+	InvalidateCompanyWindows(company);
+}
+
+/**
+ * Move the share finance totals of a company to the previous year and reset
+ * the current year.
+ * @param c Company to update.
+ */
+void MoveShareFinancesToPreviousYear(Company *c)
+{
+	if (c == nullptr) return;
+	std::rotate(std::rbegin(c->share_trading), std::rbegin(c->share_trading) + 1, std::rend(c->share_trading));
+	c->share_trading[0] = 0;
+	std::rotate(std::rbegin(c->share_dividends), std::rbegin(c->share_dividends) + 1, std::rend(c->share_dividends));
+	c->share_dividends[0] = 0;
+}
+
+/** Add a line to the company share summary. */
+static void AddShareSummaryLine(std::vector<CompanyShareSummaryLine> &lines, StringID string, CompanyID company = INVALID_OWNER, std::initializer_list<int64_t> params = {})
+{
+	CompanyShareSummaryLine line;
+	line.string = string;
+	line.company = company;
+	line.num_params = static_cast<uint8_t>(std::min<size_t>(params.size(), line.params.size()));
+	std::copy_n(params.begin(), line.num_params, line.params.begin());
+	lines.push_back(line);
+}
+
+/**
+ * Build the text lines for the share summary of the company window.
+ * The lines show the control threshold, your shares, the controller, the
+ * other share owners, the share price, the next trade costs and the
+ * unowned shares. Singular and plural strings are picked here.
+ * @param c Company whose shares to summarise.
+ * @param viewer Company that views the company window.
+ * @return The lines to draw, from top to bottom.
+ */
+std::vector<CompanyShareSummaryLine> GetCompanyShareSummary(const Company *c, CompanyID viewer)
+{
+	std::vector<CompanyShareSummaryLine> lines;
+	if (c == nullptr) return lines;
+
+	const uint control_tenths = COMPANY_CONTROL_SHARES * 1000 / COMPANY_TOTAL_SHARES;
+	AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_CONTROL_STATUS, INVALID_OWNER, {COMPANY_CONTROL_SHARES, control_tenths / 10, control_tenths % 10});
+
+	const bool valid_viewer = Company::IsValidID(viewer);
+	const uint owned = valid_viewer ? GetAmountOwnedBy(c, viewer) : 0;
+	if (owned == 1) {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OWNED_ONE);
+	} else {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OWNED, INVALID_OWNER, {owned});
+	}
+
+	const CompanyID controller = GetControllingCompany(c->index);
+	if (controller != INVALID_OWNER) {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_CONTROLLED_BY, controller, {controller.base() + 1});
+	} else {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_NO_CONTROLLER);
+	}
+
+	/* Show the other share owners, with the largest owner first. */
+	std::vector<std::pair<uint, CompanyID>> other_owners;
+	for (const Company *owner : Company::Iterate()) {
+		if (owner->index == viewer) continue;
+		const uint count = GetAmountOwnedBy(c, owner->index);
+		if (count != 0) other_owners.emplace_back(count, owner->index);
+	}
+	std::ranges::sort(other_owners, [](const auto &a, const auto &b) {
+		if (a.first != b.first) return a.first > b.first;
+		return a.second < b.second;
+	});
+	for (const auto &[count, owner] : other_owners) {
+		if (count == 1) {
+			AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OTHER_OWNER_ONE, owner, {owner.base() + 1});
+		} else {
+			AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_OTHER_OWNER, owner, {owner.base() + 1, count});
+		}
+	}
+
+	const Money price = CalculateSharePrice(c);
+	AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_PRICE, INVALID_OWNER, {price.base()});
+
+	const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
+	if (valid_viewer && viewer != c->index && _settings_game.economy.company_shares) {
+		if (unowned > 0) {
+			const uint buy_count = std::min<uint>(5, unowned);
+			const Money cost = price * buy_count;
+			if (buy_count == 1) {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_BUY_COST_ONE, INVALID_OWNER, {cost.base()});
+			} else {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_BUY_COST, INVALID_OWNER, {buy_count, cost.base()});
+			}
+		}
+		if (owned > 0) {
+			const uint sell_count = std::min<uint>(5, owned);
+			const Money cost = price * sell_count;
+			if (sell_count == 1) {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_SELL_COST_ONE, INVALID_OWNER, {cost.base()});
+			} else {
+				AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_SELL_COST, INVALID_OWNER, {sell_count, cost.base()});
+			}
+		}
+	}
+
+	const uint tenths = unowned * 1000 / COMPANY_TOTAL_SHARES;
+	if (unowned == 1) {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_UNOWNED_ONE, INVALID_OWNER, {tenths / 10, tenths % 10});
+	} else {
+		AddShareSummaryLine(lines, STR_COMPANY_VIEW_SHARES_UNOWNED, INVALID_OWNER, {tenths / 10, tenths % 10, unowned});
+	}
+	return lines;
+}
+
+/**
+ * Format a company share summary line as text.
+ * @param line Line to format.
+ * @return The formatted text.
+ */
+std::string GetCompanyShareSummaryLineText(const CompanyShareSummaryLine &line)
+{
+	std::array<StringParameter, 4> params;
+	size_t count = 0;
+	if (line.company != INVALID_OWNER) params[count++] = line.company;
+	for (uint i = 0; i < line.num_params; i++) params[count++] = static_cast<uint64_t>(line.params[i]);
+	return GetStringWithArgs(line.string, std::span<StringParameter>(params.data(), count));
+}
+
+/**
+ * Build the text lines for the track access window of a company.
+ * When track access is turned off in the settings, existing grants stay listed
+ * but no rent is charged and a note line is added.
+ * @param c Company whose track access to summarise.
+ * @return The lines to draw, from top to bottom.
+ */
+std::vector<CompanyTrackAccessLine> GetCompanyTrackAccessSummary(const Company *c)
+{
+	std::vector<CompanyTrackAccessLine> lines;
+	if (c == nullptr) return lines;
+
+	lines.push_back({CompanyTrackAccessLineType::Header, STR_COMPANY_TRACK_ACCESS_VIEW_ALLOWED_SECT});
+	uint renter_count = 0;
+	for (CompanyID renter = CompanyID::Begin(); renter < MAX_COMPANIES; ++renter) {
+		if (!c->track_access.Test(renter) || !Company::IsValidID(renter)) continue;
+		lines.push_back({CompanyTrackAccessLineType::Company, STR_NULL, renter});
+		renter_count++;
+	}
+	if (renter_count == 0) lines.push_back({CompanyTrackAccessLineType::None, STR_COMPANY_TRACK_ACCESS_VIEW_NONE});
+
+	lines.push_back({CompanyTrackAccessLineType::Header, STR_COMPANY_TRACK_ACCESS_VIEW_USES_SECT});
+	uint owner_count = 0;
+	for (CompanyID owner = CompanyID::Begin(); owner < MAX_COMPANIES; ++owner) {
+		if (!c->track_access_by.Test(owner) || !Company::IsValidID(owner)) continue;
+		lines.push_back({CompanyTrackAccessLineType::Company, STR_NULL, owner});
+		owner_count++;
+	}
+	if (owner_count == 0) lines.push_back({CompanyTrackAccessLineType::None, STR_COMPANY_TRACK_ACCESS_VIEW_NONE});
+
+	const Money rent = _settings_game.economy.track_access ? TRACK_ACCESS_MONTHLY_RENT : 0;
+	lines.push_back({CompanyTrackAccessLineType::Value, STR_COMPANY_TRACK_ACCESS_VIEW_RENT_RECEIVED, INVALID_OWNER, static_cast<Money>(renter_count) * rent});
+	lines.push_back({CompanyTrackAccessLineType::Value, STR_COMPANY_TRACK_ACCESS_VIEW_RENT_PAID, INVALID_OWNER, static_cast<Money>(owner_count) * rent});
+
+	if (!_settings_game.economy.track_access) {
+		lines.push_back({CompanyTrackAccessLineType::Note, STR_COMPANY_TRACK_ACCESS_VIEW_DISABLED});
+	}
+
+	return lines;
+}
+
+/**
+ * Format a track access summary line as text.
+ * @param line Line to format.
+ * @return The formatted text.
+ */
+std::string GetCompanyTrackAccessLineText(const CompanyTrackAccessLine &line)
+{
+	switch (line.type) {
+		case CompanyTrackAccessLineType::Company:
+			return GetString(STR_COMPANY_NAME, line.company);
+
+		case CompanyTrackAccessLineType::Value:
+			return GetString(line.string, line.money);
+
+		default:
+			return GetString(line.string);
+	}
+}
+
+/**
+ * Pay one month of dividends on the owned shares in a company.
+ * Unowned shares and shares held by the company itself get no dividend.
+ * @param c Company paying the dividend.
+ * @return The total dividend paid, or 0 if nothing was paid.
+ */
+Money PayShareDividends(Company *c)
+{
+	if (c == nullptr || !_settings_game.economy.company_shares) return 0;
+
+	const Money per_share = CalculateShareDividend(c);
+	Money total = 0;
+	for (Owner owner : c->share_owners) {
+		if (Company::IsValidID(owner) && owner != c->index) total += per_share;
+	}
+	if (total == 0 || c->money < total) return 0;
+
+	SubtractShareMoney(c, total, true);
+	for (Company *owner : Company::Iterate()) {
+		if (owner->index == c->index) continue;
+		const uint count = GetAmountOwnedBy(c, owner->index);
+		if (count == 0) continue;
+		SubtractShareMoney(owner, -per_share * count, true);
+	}
+	SetWindowClassesDirty(WindowClass::Company);
+	return total;
+}
+
+/**
+ * Get the company that controls a target company through shares.
+ * @param target Company to check.
+ * @return The controlling company, or #INVALID_OWNER if none controls it.
+ */
+CompanyID GetControllingCompany(CompanyID target)
+{
+	if (!Company::IsValidID(target) || !_settings_game.economy.company_shares) return INVALID_OWNER;
+	for (const Company *owner : Company::Iterate()) {
+		if (owner->index != target && DoesCompanyControl(owner->index, target)) return owner->index;
+	}
+	return INVALID_OWNER;
+}
+
+/** Number of shares an AI company may trade per economy month. */
+static constexpr uint AI_SHARE_TRADES_PER_MONTH = 25;
+
+/**
+ * Limit a share count by the money a company can spend. The company keeps
+ * the given reserve.
+ * @param money Money the company has.
+ * @param price Price of one share.
+ * @param reserve Money to keep.
+ * @param wanted Number of shares to buy.
+ * @return The number of shares the company can pay for.
+ */
+static uint LimitSharesByMoney(Money money, Money price, Money reserve, uint wanted)
+{
+	if (price <= 0) return wanted;
+	const Money spare = money - reserve;
+	if (spare < price) return 0;
+	return static_cast<uint>(std::min<Money>(spare / price, Money(wanted)).base());
+}
+
+/**
+ * Pick a share trade for an AI company.
+ * AI companies buy shares in another company until they control it, buy back
+ * their own unowned shares when another company gets close to control, and
+ * sell share holdings when they are in debt. They trade up to
+ * #AI_SHARE_TRADES_PER_MONTH shares per month. AI companies cannot gain
+ * control of companies that are not AI companies. A company already controlled
+ * by another company does not trade shares.
+ * @param c The AI company to pick a trade for.
+ * @return The share trade to execute, or an action of None.
+ */
+AIShareDecision DecideAIShareTrade(const Company *c)
+{
+	AIShareDecision decision{};
+	if (c == nullptr || !c->is_ai || c->bankrupt_asked.Any() || !_settings_game.economy.company_shares) return decision;
+	if (Company::IsValidID(GetControllingCompany(c->index))) return decision;
+
+	/* Sell shares if the company is in debt. */
+	if (c->money < 0) {
+		for (const Company *target : Company::Iterate()) {
+			if (target->index == c->index) continue;
+			const uint owned = GetAmountOwnedBy(target, c->index);
+			if (owned == 0) continue;
+			const uint sellable = DoesCompanyControl(c->index, target->index) ? owned - std::min(owned, COMPANY_CONTROL_SHARES) : owned;
+			if (sellable == 0) continue;
+			uint count = std::min<uint>(AI_SHARE_TRADES_PER_MONTH, sellable);
+			if (!_settings_game.difficulty.infinite_money) {
+				count = LimitSharesByMoney(target->money, CalculateSharePrice(target), 0, count);
+			}
+			if (count == 0) continue;
+			decision.action = AIShareAction::Sell;
+			decision.target = target->index;
+			decision.count = static_cast<uint8_t>(count);
+			return decision;
+		}
+	}
+
+	const Money reserve = std::max<Money>(10000, CalculateCompanyValue(c) / 4);
+
+	/* Defend against a company that is getting close to control: buy own unowned shares. */
+	const uint unowned = GetAmountOwnedBy(c, INVALID_OWNER);
+	if (unowned > 0) {
+		bool threatened = false;
+		for (const Company *other : Company::Iterate()) {
+			if (other->index != c->index && GetAmountOwnedBy(c, other->index) >= COMPANY_NEAR_CONTROL_SHARES) {
+				threatened = true;
+				break;
+			}
+		}
+		if (threatened) {
+			const uint count = LimitSharesByMoney(c->money, CalculateSharePrice(c), reserve, std::min<uint>(AI_SHARE_TRADES_PER_MONTH, unowned));
+			if (count > 0) {
+				decision.action = AIShareAction::Buy;
+				decision.target = c->index;
+				decision.count = static_cast<uint8_t>(count);
+				return decision;
+			}
+		}
+	}
+
+	/* Buy shares in another company until the AI controls it. */
+	const Company *best = nullptr;
+	uint best_owned = 0;
+	Money best_price = 0;
+	for (const Company *target : Company::Iterate()) {
+		if (target->index == c->index || target->bankrupt_asked.Any()) continue;
+		if (Company::IsValidID(GetControllingCompany(target->index))) continue;
+		const uint available = GetAmountOwnedBy(target, INVALID_OWNER);
+		if (available == 0) continue;
+		const uint owned = GetAmountOwnedBy(target, c->index);
+		/* AI companies may not gain control of companies that are not AI companies. */
+		const uint limit = target->is_ai ? COMPANY_CONTROL_SHARES : COMPANY_CONTROL_SHARES - 1;
+		if (owned >= limit) continue;
+		const Money price = CalculateSharePrice(target);
+		const uint count = LimitSharesByMoney(c->money, price, reserve, std::min<uint>(AI_SHARE_TRADES_PER_MONTH, std::min<uint>(available, limit - owned)));
+		if (count == 0) continue;
+		if (best == nullptr || owned > best_owned || (owned == best_owned && price < best_price)) {
+			best = target;
+			best_owned = owned;
+			best_price = price;
+			decision.action = AIShareAction::Buy;
+			decision.target = target->index;
+			decision.count = static_cast<uint8_t>(count);
+		}
+	}
+
+	return decision;
+}
+
+/**
+ * Get the player's own company, even while acting as another company.
+ * @return Player's own company.
+ */
+CompanyID GetHomeCompany()
+{
+	return _home_company != INVALID_OWNER ? _home_company : _local_company;
+}
+
+/**
+ * Check if the local player is acting as another company.
+ * @return \c true if acting as another company.
+ */
+bool IsActingAsOtherCompany()
+{
+	return _home_company != INVALID_OWNER;
+}
+
+/**
+ * Perform actions as another company controlled by the player's own company.
+ * @param company Company to act as.
+ * @return \c true if the change succeeded.
+ */
+bool StartActingAsCompany(CompanyID company, bool force)
+{
+	CompanyID home = GetHomeCompany();
+	if (!Company::IsValidID(company) || company == home || company == _local_company) return false;
+	if (!force && !DoesCompanyControl(home, company)) return false;
+
+	if (_current_company != _local_company) {
+		/* Called from a script outside the command context; restore the temporary current company after switching. */
+		AutoRestoreBackup cur_company(_current_company, _local_company);
+		SetLocalCompany(company);
+	} else {
+		SetLocalCompany(company);
+	}
+	_home_company = home;
+	return true;
+}
+
+/**
+ * Stop acting as another company and return to the player's own company.
+ */
+void StopActingAsCompany()
+{
+	if (IsActingAsOtherCompany() && _current_company != _local_company) {
+		/* The game tick temporarily uses OWNER_NONE as the current company. */
+		_stop_acting_deferred = true;
+		return;
+	}
+	_stop_acting_deferred = false;
+	if (!IsActingAsOtherCompany()) return;
+
+	CompanyID home = _home_company;
+	_home_company = INVALID_OWNER;
+	SetLocalCompany(Company::IsValidID(home) ? home : COMPANY_SPECTATOR);
+}
+
+/**
+ * Process deferred acting changes after the game tick.
+ * Switching companies is not allowed while the game tick temporarily uses
+ * OWNER_NONE as the current company. Acting can also start from a script
+ * callback during the tick, so sync the restored current company afterwards.
+ */
+void ProcessDeferredActingChanges()
+{
+	if (_stop_acting_deferred) StopActingAsCompany();
+	if (IsActingAsOtherCompany() && _current_company != _local_company) _current_company = _local_company;
 }
 
 /**
@@ -712,6 +1207,8 @@ void StartupCompanies()
 void InitializeCompanies()
 {
 	_cur_company_tick_index = 0;
+	_home_company = INVALID_OWNER;
+	_stop_acting_deferred = false;
 }
 
 /**
@@ -765,13 +1262,15 @@ static void HandleBankruptcyTakeover(Company *c)
 	if (c->bankrupt_asked.All()) return;
 
 	Company *best = nullptr;
-	int32_t best_performance = -1;
+	int32_t best_performance = 0;
+	const CompanyID controller = GetControllingCompany(c->index);
 
-	/* Ask the company with the highest performance history first */
+	/* Ask a controller through shares first, otherwise the company with the highest performance history. */
 	for (Company *c2 : Company::Iterate()) {
+		if (controller != INVALID_OWNER && c2->index != controller) continue;
 		if (c2->bankrupt_asked.None() && // Don't ask companies going bankrupt themselves
 				!c->bankrupt_asked.Test(c2->index) &&
-				best_performance < c2->old_economy[1].performance_history &&
+				(best == nullptr || best_performance < c2->old_economy[1].performance_history) &&
 				CheckTakeoverVehicleLimit(c2->index, c->index)) {
 			best_performance = c2->old_economy[1].performance_history;
 			best = c2;
@@ -779,7 +1278,7 @@ static void HandleBankruptcyTakeover(Company *c)
 	}
 
 	/* Asked all companies? */
-	if (best_performance == -1) {
+	if (best == nullptr) {
 		c->bankrupt_asked.Set();
 		return;
 	}
@@ -798,6 +1297,17 @@ static void HandleBankruptcyTakeover(Company *c)
 void OnTick_Companies()
 {
 	if (_game_mode == GameMode::Editor) return;
+
+	if (IsActingAsOtherCompany()) {
+		const CompanyID home = _home_company;
+		if (!Company::IsValidID(_local_company) || !Company::IsValidID(home) || !DoesCompanyControl(home, _local_company)) {
+			if (_current_company == _local_company) {
+				StopActingAsCompany();
+			} else {
+				_stop_acting_deferred = true;
+			}
+		}
+	}
 
 	Company *c = Company::GetIfValid(_cur_company_tick_index);
 	if (c != nullptr) {
@@ -843,6 +1353,7 @@ static const IntervalTimer<TimerGameEconomy> _economy_companies_yearly({TimerGam
 		/* Move expenses to previous years. */
 		std::rotate(std::rbegin(c->yearly_expenses), std::rbegin(c->yearly_expenses) + 1, std::rend(c->yearly_expenses));
 		c->yearly_expenses[0].fill(0);
+		MoveShareFinancesToPreviousYear(c);
 		InvalidateWindowData(WindowClass::Finances, c->index);
 	}
 
@@ -1252,6 +1763,7 @@ CommandCost CmdRenameCompany(DoCommandFlags flags, const std::string &text)
 		}
 
 		InvalidateWindowClassesData(WindowClass::Company, WID_C_COMPANY_NAME);
+		InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
 		MarkWholeScreenDirty();
 		CompanyAdminUpdate(c);
 
@@ -1369,6 +1881,7 @@ CommandCost CmdGiveMoney(DoCommandFlags flags, Money money, CompanyID dest_compa
 	/* You can only transfer funds that is in excess of your loan */
 	if (c->money - c->current_loan < amount.GetCost() || amount.GetCost() < 0) return CommandCost(STR_ERROR_INSUFFICIENT_FUNDS);
 	if (!Company::IsValidID(dest_company)) return CMD_ERROR;
+	if (IsActingAsOtherCompany() && dest_company == GetHomeCompany()) return CommandCost(STR_ERROR_CANNOT_GIVE_MONEY_WHILE_ACTING);
 
 	if (flags.Test(DoCommandFlag::Execute)) {
 		/* Add money to company */
@@ -1384,6 +1897,232 @@ CommandCost CmdGiveMoney(DoCommandFlags flags, Money money, CompanyID dest_compa
 
 	/* Subtract money from local-company */
 	return amount;
+}
+
+/**
+ * Check if a tile is a rail tile owned by the given company.
+ * @param tile The tile to check.
+ * @param owner The company owning the tile.
+ * @return \c true if the tile carries rail and is owned by \a owner.
+ */
+bool IsRailTileOwnedBy(TileIndex tile, Owner owner)
+{
+	switch (GetTileType(tile)) {
+		case TileType::Railway:
+			return GetTileOwner(tile) == owner;
+		case TileType::Station:
+			return HasStationRail(tile) && GetTileOwner(tile) == owner;
+		case TileType::TunnelBridge:
+			return GetTunnelBridgeTransportType(tile) == TransportType::Rail && GetTileOwner(tile) == owner;
+		case TileType::Road:
+			return IsLevelCrossing(tile) && GetTileOwner(tile) == owner;
+		default:
+			return false;
+	}
+}
+
+/** Why a renter train blocks revoking track access. */
+enum class TrackAccessRevokeReason : uint8_t {
+	None,
+	TrainOnTrack,       ///< A train of the renter is on the owner's rail tile.
+	ReservationOnTrack, ///< A train of the renter has a reservation on the owner's rail tile.
+	WaypointOrder,      ///< A train of the renter has an order to a rail waypoint of the owner.
+};
+
+/** A renter train that blocks revoking track access, and the reason why. */
+struct TrackAccessRevokeBlocker {
+	VehicleID vehicle = VehicleID::Invalid(); ///< Front vehicle of the blocking train.
+	TrackAccessRevokeReason reason = TrackAccessRevokeReason::None; ///< Why the train blocks the revoke.
+};
+
+/**
+ * Find a renter train on rail tiles owned by another company.
+ * @param renter The company using the track.
+ * @param owner The company owning the track.
+ * @return Front vehicle of a renter train on an owner rail tile, or an invalid ID.
+ */
+static VehicleID FindTrainOnTrack(CompanyID renter, Owner owner)
+{
+	for (const Vehicle *v : Vehicle::Iterate()) {
+		if (v->owner == renter && v->type == VehicleType::Train && IsRailTileOwnedBy(v->tile, owner)) {
+			return v->First()->index;
+		}
+	}
+	return VehicleID::Invalid();
+}
+
+/**
+ * Get the renter train that holds a reservation on a tile.
+ * @param tile The reserved tile.
+ * @param track The reserved track.
+ * @param renter The company using the track.
+ * @return Front vehicle of the renter train that holds the reservation, or an invalid ID.
+ */
+static VehicleID GetRenterReservationHolder(TileIndex tile, Track track, CompanyID renter)
+{
+	Train *holder = GetTrainForReservation(tile, track);
+	if (holder == nullptr || holder->owner != renter) return VehicleID::Invalid();
+	return holder->index;
+}
+
+/**
+ * Find a renter train with a rail reservation on tiles owned by another company.
+ * @param renter The company using the track.
+ * @param owner The company owning the track.
+ * @return Front vehicle of a renter train with a reservation reaching an owner rail tile, or an invalid ID.
+ */
+static VehicleID FindTrainWithReservationOnTrack(CompanyID renter, Owner owner)
+{
+	for (const Train *t : Train::Iterate()) {
+		if (t->owner != renter || !t->IsFrontEngine()) continue;
+		const Train *moving_front = t->GetMovingFront();
+		TileIndex tile = moving_front->tile;
+		Trackdir td = moving_front->GetVehicleTrackdir();
+		if (!IsValidTrackdir(td)) continue;
+
+		/* Only follow a reservation that starts on this train. Otherwise the
+		 * reservation on the next tile can belong to another train. */
+		if (!HasReservedTracks(tile, TrackdirToTrack(td))) continue;
+
+		if (IsRailTileOwnedBy(tile, owner)) {
+			const VehicleID holder = GetRenterReservationHolder(tile, TrackdirToTrack(td), renter);
+			if (holder != VehicleID::Invalid()) return holder;
+		}
+
+		CFollowTrackRail ft(t->owner, GetAllCompatibleRailTypes(t->railtypes), true);
+		TileIndex start_tile = INVALID_TILE;
+		Trackdir start_td = Trackdir::Invalid;
+		while (ft.Follow(tile, td)) {
+			tile = ft.new_tile;
+			TrackdirBits reserved = ft.new_td_bits & TrackBitsToTrackdirBits(GetReservedTrackbits(tile));
+			if (reserved.None()) break;
+			td = FindFirstTrackdir(reserved);
+			if (start_tile == INVALID_TILE) {
+				start_tile = tile;
+				start_td = td;
+			} else if (tile == start_tile && td == start_td) {
+				break;
+			}
+			if (IsRailTileOwnedBy(tile, owner)) {
+				const VehicleID holder = GetRenterReservationHolder(tile, TrackdirToTrack(td), renter);
+				if (holder != VehicleID::Invalid()) return holder;
+				break;
+			}
+			if (IsRailDepotTile(tile)) break;
+		}
+	}
+	return VehicleID::Invalid();
+}
+
+/**
+ * Check if an order goes to a rail waypoint of the given company.
+ * @param order The order to check.
+ * @param owner The owner of the waypoint.
+ * @return \c true if the order is a go-to order for a rail waypoint of \a owner.
+ */
+static bool IsOrderToOwnerRailWaypoint(const Order *order, Owner owner)
+{
+	if (order == nullptr || !order->IsType(OT_GOTO_WAYPOINT)) return false;
+	const Waypoint *wp = Waypoint::GetIfValid(order->GetDestination().ToStationID());
+	return wp != nullptr && wp->owner == owner && !HasBit(wp->waypoint_flags, WPF_ROAD);
+}
+
+/**
+ * Find the train that blocks revoking track access, and the reason why.
+ * A train on the track is reported first, then a reservation, then an
+ * order to a rail waypoint of the owner.
+ * @param renter The company using the track.
+ * @param owner The company owning the track.
+ * @return The blocking train and reason, or an invalid vehicle and None when revoke is allowed.
+ */
+static TrackAccessRevokeBlocker FindTrackAccessRevokeBlocker(CompanyID renter, Owner owner)
+{
+	VehicleID vehicle = FindTrainOnTrack(renter, owner);
+	if (vehicle != VehicleID::Invalid()) return {vehicle, TrackAccessRevokeReason::TrainOnTrack};
+
+	vehicle = FindTrainWithReservationOnTrack(renter, owner);
+	if (vehicle != VehicleID::Invalid()) return {vehicle, TrackAccessRevokeReason::ReservationOnTrack};
+
+	for (const Train *t : Train::Iterate()) {
+		if (t->owner != renter || !t->IsFrontEngine()) continue;
+		for (VehicleOrderID i = t->cur_real_order_index; i < t->GetNumOrders(); ++i) {
+			if (IsOrderToOwnerRailWaypoint(t->GetOrder(i), owner)) {
+				return {t->index, TrackAccessRevokeReason::WaypointOrder};
+			}
+		}
+	}
+	return {};
+}
+
+/**
+ * Build the error shown when revoking track access is blocked.
+ * @param blocker The blocking train and reason.
+ * @return The command error.
+ */
+static CommandCost TrackAccessRevokeBlockedError(const TrackAccessRevokeBlocker &blocker)
+{
+	CommandCost error(STR_ERROR_TRACK_ACCESS_IN_USE);
+	if (!IsLocalCompany()) return error;
+	error.SetErrorVehicle(blocker.vehicle);
+
+	switch (blocker.reason) {
+		case TrackAccessRevokeReason::TrainOnTrack:
+			error.SetEncodedMessage(GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_ON_TRACK, blocker.vehicle));
+			break;
+		case TrackAccessRevokeReason::ReservationOnTrack:
+			error.SetEncodedMessage(GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_RESERVATION, blocker.vehicle));
+			break;
+		case TrackAccessRevokeReason::WaypointOrder:
+			error.SetEncodedMessage(GetEncodedString(STR_ERROR_TRACK_ACCESS_TRAIN_WAYPOINT_ORDER, blocker.vehicle));
+			break;
+		default:
+			break;
+	}
+	return error;
+}
+
+/**
+ * Give or revoke track access to another company.
+ * The current company stays the owner of its track. Access can only be revoked
+ * when the other company has no train or reservation on the track and no train
+ * may still enter the track.
+ * @param flags operation to perform
+ * @param other_company the company that gets or loses access
+ * @param allow true to grant access, false to revoke it
+ * @return the cost of this operation or an error
+ */
+CommandCost CmdSetTrackAccess(DoCommandFlags flags, CompanyID other_company, bool allow)
+{
+	if (allow && !_settings_game.economy.track_access) return CommandCost(STR_ERROR_TRACK_ACCESS_DISABLED);
+	if (!Company::IsValidID(other_company) || other_company == _current_company) return CMD_ERROR;
+
+	Company *c = Company::Get(_current_company);
+
+	if (!allow && c->track_access.Test(other_company)) {
+		const TrackAccessRevokeBlocker blocker = FindTrackAccessRevokeBlocker(other_company, _current_company);
+		if (blocker.reason != TrackAccessRevokeReason::None) return TrackAccessRevokeBlockedError(blocker);
+	}
+
+	if (flags.Test(DoCommandFlag::Execute)) {
+		Company *renter = Company::Get(other_company);
+		if (allow) {
+			c->track_access.Set(other_company);
+			renter->track_access_by.Set(_current_company);
+		} else {
+			c->track_access.Reset(other_company);
+			renter->track_access_by.Reset(_current_company);
+		}
+		SetWindowClassesDirty(WindowClass::Company);
+		InvalidateWindowClassesData(WindowClass::CompanyTrackAccess);
+
+		if (_networking) {
+			std::string owner_name = GetString(STR_COMPANY_NAME, _current_company);
+			std::string renter_name = GetString(STR_COMPANY_NAME, other_company);
+			NetworkTextMessage(allow ? NetworkAction::TrackAccessGranted : NetworkAction::TrackAccessRevoked, GetDrawStringCompanyColour(_current_company), false, owner_name, renter_name);
+		}
+	}
+
+	return CommandCost();
 }
 
 /**

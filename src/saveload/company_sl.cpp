@@ -584,6 +584,12 @@ static const SaveLoad _company_desc[] = {
 	SaveLoad::Variable<VarFileType::U32>("terraform_limit", SLE_OBJECT_ADDRESS(CompanyProperties, terraform_limit), SaveLoadVersion::TerraformLimits),
 	SaveLoad::Variable<VarFileType::U32>("clear_limit", SLE_OBJECT_ADDRESS(CompanyProperties, clear_limit), SaveLoadVersion::TerraformLimits),
 	SaveLoad::Variable<VarFileType::U32>("tree_limit", SLE_OBJECT_ADDRESS(CompanyProperties, tree_limit), SaveLoadVersion::AutoreplaceWhenOldTreeLimit),
+	SaveLoad::Variable<VarFileType::U16>("track_access", SLE_OBJECT_ADDRESS(CompanyProperties, track_access), SaveLoadVersion::TrackAccess),
+	SaveLoad::Variable<VarFileType::U16>("track_access_by", SLE_OBJECT_ADDRESS(CompanyProperties, track_access_by), SaveLoadVersion::TrackAccess),
+	SaveLoad::Array<VarFileType::U8, MAX_COMPANY_SHARES>("share_owners", SLE_OBJECT_ADDRESS(CompanyProperties, share_owners), SaveLoadVersion::CompanyShares), // Old saves default to unowned shares.
+	SaveLoad::Variable<VarFileType::I64>("share_capital", SLE_OBJECT_ADDRESS(CompanyProperties, share_capital), SaveLoadVersion::CompanyShares),
+	SaveLoad::Array<VarFileType::I64, 3>("share_trading", SLE_OBJECT_ADDRESS(CompanyProperties, share_trading), SaveLoadVersion::CompanyShareFinances),
+	SaveLoad::Array<VarFileType::I64, 3>("share_dividends", SLE_OBJECT_ADDRESS(CompanyProperties, share_dividends), SaveLoadVersion::CompanyShareFinances),
 	SaveLoad::Struct<SlCompanySettings>("settings"),
 	SaveLoad::Struct<SlCompanyOldAI>("old_ai", SaveLoadVersion::MinVersion, SaveLoadVersion::NoAI),
 	SaveLoad::Struct<SlCompanyEconomy>("cur_economy"),

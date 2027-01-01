@@ -108,6 +108,17 @@ void NetworkReplaceCommandClientId(CommandPacket &cp, ClientID client_id);
 
 void ShowNetworkError(StringID error_string);
 void NetworkTextMessage(NetworkAction action, ExtendedTextColour colour, bool self_send, std::string_view name, std::string_view str = {}, StringParameter &&data = {});
+CompanyID NetworkResolveChatSenderCompany(const NetworkClientInfo *ci, CompanyID requested_company);
+std::string NetworkGetChatSenderName(const NetworkClientInfo *ci, CompanyID sender_company);
+
+/** Result of checking whether a client may call a command as a company. */
+enum class CommandAccessResult {
+	Allowed, ///< The client may call the command.
+	Rejected, ///< The client lost control while the command was in transit; reject without kicking.
+	Kicked, ///< The client tried to call a command as an invalid company; kick it.
+};
+
+CommandAccessResult NetworkCheckCommandAccess(CompanyID playas, CompanyID command_company, bool allow_new_company);
 uint NetworkCalculateLag(const NetworkClientSocket *cs);
 StringID GetNetworkErrorMsg(NetworkErrorCode err);
 bool NetworkMakeClientNameUnique(std::string &new_name);

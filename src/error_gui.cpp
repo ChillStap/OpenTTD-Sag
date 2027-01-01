@@ -15,6 +15,8 @@
 #include "company_base.h"
 #include "company_manager_face.h"
 #include "strings_func.h"
+#include "vehicle_base.h"
+#include "vehicle_gui.h"
 #include "window_func.h"
 #include "console_func.h"
 #include "window_gui.h"
@@ -76,14 +78,16 @@ static WindowDesc _errmsg_face_desc(
  * @param y            World Y position (TileVirtY) of the error location. Set both x and y to 0 to just center the message when there is no related error tile.
  * @param extra_msg    Extra error message showed in third line. Can be empty.
  * @param company The associated company to the error message. Company::Invalid() when there is none.
+ * @param link_vehicle Vehicle that the detailed message links to. VehicleID::Invalid() when there is none.
  */
-ErrorMessageData::ErrorMessageData(EncodedString &&summary_msg, EncodedString &&detailed_msg, bool is_critical, int x, int y, EncodedString &&extra_msg, CompanyID company) :
+ErrorMessageData::ErrorMessageData(EncodedString &&summary_msg, EncodedString &&detailed_msg, bool is_critical, int x, int y, EncodedString &&extra_msg, CompanyID company, VehicleID link_vehicle) :
 	is_critical(is_critical),
 	summary_msg(std::move(summary_msg)),
 	detailed_msg(std::move(detailed_msg)),
 	extra_msg(std::move(extra_msg)),
 	position(x, y),
-	company(company)
+	company(company),
+	link_vehicle(link_vehicle)
 {
 	assert(!this->summary_msg.empty());
 }
@@ -103,6 +107,26 @@ private:
 	TimeoutTimer<TimerWindow> display_timeout = {std::chrono::seconds(_settings_client.gui.errmsg_duration), [this]() {
 		this->Close();
 	}};
+
+	/** Check whether the detailed message has a valid vehicle link. */
+	bool HasLink() const
+	{
+		return !this->detailed_msg.empty() && Vehicle::GetIfValid(this->link_vehicle) != nullptr;
+	}
+
+	/** Get the rect where the detailed message is drawn. */
+	Rect GetDetailedMessageRect(const Rect &r) const
+	{
+		if (this->detailed_msg.empty()) return {};
+		if (this->extra_msg.empty()) {
+			const int extra = (r.Height() - this->height_summary - this->height_detailed - WidgetDimensions::scaled.vsep_wide) / 2;
+			return r.WithHeight(this->height_detailed + extra, true);
+		}
+		const int extra = (r.Height() - this->height_summary - this->height_detailed - this->height_extra - (WidgetDimensions::scaled.vsep_wide * 2)) / 3;
+		const Rect top_section = r.WithHeight(this->height_summary + extra, false);
+		const Rect bottom_section = r.WithHeight(this->height_extra + extra, true);
+		return top_section.WithY(top_section.bottom, bottom_section.top);
+	}
 
 public:
 	ErrmsgWindow(const ErrorMessageData &data) :
@@ -194,7 +218,7 @@ public:
 
 					/* Note: NewGRF supplied error message often do not start with a colour code, so default to white. */
 					DrawStringMultiLineWithClipping(r.WithHeight(this->height_summary + extra, false), this->summary_msg.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle});
-					DrawStringMultiLineWithClipping(r.WithHeight(this->height_detailed + extra, true), this->detailed_msg.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle});
+					DrawStringMultiLineWithClipping(this->GetDetailedMessageRect(r), this->detailed_msg.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle}, this->HasLink());
 				} else {
 					/* Extra space when message is shorter than company face window */
 					int extra = (r.Height() - this->height_summary - this->height_detailed - this->height_extra - (WidgetDimensions::scaled.vsep_wide * 2)) / 3;
@@ -202,9 +226,8 @@ public:
 					/* Note: NewGRF supplied error message often do not start with a colour code, so default to white. */
 					Rect top_section = r.WithHeight(this->height_summary + extra, false);
 					Rect bottom_section = r.WithHeight(this->height_extra + extra, true);
-					Rect middle_section = top_section.WithY(top_section.bottom, bottom_section.top);
 					DrawStringMultiLineWithClipping(top_section, this->summary_msg.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle});
-					DrawStringMultiLineWithClipping(middle_section, this->detailed_msg.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle});
+					DrawStringMultiLineWithClipping(this->GetDetailedMessageRect(r), this->detailed_msg.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle}, this->HasLink());
 					DrawStringMultiLineWithClipping(bottom_section, this->extra_msg.GetDecodedString(), TextColour::White, {AlignmentH::Centre, AlignmentV::Middle});
 				}
 
@@ -224,6 +247,18 @@ public:
 		}
 
 		this->Window::OnPaint();
+	}
+
+	void OnClick(Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget != WID_EM_MESSAGE || this->detailed_msg.empty()) return;
+		const Rect r = this->GetWidget<NWidgetBase>(widget)->GetCurrentRect();
+		if (!this->GetDetailedMessageRect(r).Contains(pt)) return;
+
+		const Vehicle *v = Vehicle::GetIfValid(this->link_vehicle);
+		if (v == nullptr) return;
+		ShowVehicleViewWindow(v);
+		this->Close();
 	}
 
 	void OnMouseLoop() override
@@ -297,7 +332,7 @@ void ShowErrorMessage(EncodedString &&summary_msg, int x, int y, CommandCost &cc
 	if (error.empty()) error = GetEncodedStringIfValid(cc.GetErrorMessage());
 
 	ShowErrorMessage(std::move(summary_msg), std::move(error), WarningLevel::Info, x, y,
-		GetEncodedStringIfValid(cc.GetExtraErrorMessage()), cc.GetErrorOwner());
+		GetEncodedStringIfValid(cc.GetExtraErrorMessage()), cc.GetErrorOwner(), cc.GetErrorVehicle());
 }
 
 /**
@@ -309,8 +344,9 @@ void ShowErrorMessage(EncodedString &&summary_msg, int x, int y, CommandCost &cc
  * @param y            World Y position (TileVirtY) of the error location. Set both x and y to 0 to just center the message when there is no related error tile.
  * @param extra_msg    Extra error message shown in third line. Can be empty.
  * @param company The associated company to the error message. Company::Invalid() when there is none.
+ * @param link_vehicle Vehicle that the detailed message links to. VehicleID::Invalid() when there is none.
  */
-void ShowErrorMessage(EncodedString &&summary_msg, EncodedString &&detailed_msg, WarningLevel wl, int x, int y, EncodedString &&extra_msg, CompanyID company)
+void ShowErrorMessage(EncodedString &&summary_msg, EncodedString &&detailed_msg, WarningLevel wl, int x, int y, EncodedString &&extra_msg, CompanyID company, VehicleID link_vehicle)
 {
 	if (wl != WarningLevel::Info) {
 		/* Print message to console */
@@ -333,7 +369,7 @@ void ShowErrorMessage(EncodedString &&summary_msg, EncodedString &&detailed_msg,
 	if (_game_mode == GameMode::Bootstrap) return;
 	if (_settings_client.gui.errmsg_duration == 0 && !is_critical) return;
 
-	ErrorMessageData data(std::move(summary_msg), std::move(detailed_msg), is_critical, x, y, std::move(extra_msg), company);
+	ErrorMessageData data(std::move(summary_msg), std::move(detailed_msg), is_critical, x, y, std::move(extra_msg), company, link_vehicle);
 
 	ErrmsgWindow *w = dynamic_cast<ErrmsgWindow *>(FindWindowById(WindowClass::ErrorMessage, 0));
 	if (w != nullptr) {

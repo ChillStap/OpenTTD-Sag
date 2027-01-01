@@ -10,6 +10,7 @@
 #ifndef  FOLLOW_TRACK_HPP
 #define  FOLLOW_TRACK_HPP
 
+#include "../company_base.h"
 #include "../bridge.h"
 #include "../pbs.h"
 #include "../roadveh.h"
@@ -50,17 +51,18 @@ struct CFollowTrackT {
 	int tiles_skipped; ///< number of skipped tunnel or station tiles
 	ErrorCode err;
 	RailTypes railtypes;
+	bool ignore_rail_owner; ///< Follow rail tiles of any owner (used when following reservations).
 
 	inline CFollowTrackT(const VehicleType *v = nullptr, RailTypes railtype_override = INVALID_RAILTYPES)
 	{
 		Init(v, railtype_override);
 	}
 
-	inline CFollowTrackT(Owner o, RailTypes railtype_override = INVALID_RAILTYPES)
+	inline CFollowTrackT(Owner o, RailTypes railtype_override = INVALID_RAILTYPES, bool ignore_rail_owner = false)
 	{
 		assert(IsRailTT());
 		this->veh = nullptr;
-		Init(o, railtype_override);
+		Init(o, railtype_override, ignore_rail_owner);
 	}
 
 	inline void Init(const VehicleType *v, RailTypes railtype_override)
@@ -70,11 +72,12 @@ struct CFollowTrackT {
 		Init(v != nullptr ? v->owner : INVALID_OWNER, IsRailTT() && railtype_override == INVALID_RAILTYPES ? Train::From(v)->compatible_railtypes : railtype_override);
 	}
 
-	inline void Init(Owner o, RailTypes railtype_override)
+	inline void Init(Owner o, RailTypes railtype_override, bool ignore_rail_owner = false)
 	{
 		assert(!IsRoadTT() || this->veh != nullptr);
 		assert(!IsRailTT() || railtype_override != INVALID_RAILTYPES);
 		this->veh_owner = o;
+		this->ignore_rail_owner = ignore_rail_owner;
 		/* don't worry, all is inlined so compiler should remove unnecessary initializations */
 		this->old_tile = INVALID_TILE;
 		this->old_td = Trackdir::Invalid;
@@ -338,13 +341,26 @@ protected:
 				this->err = ErrorCode::NoWay;
 				return false;
 			}
+			/* don't try to enter other company's depots, even with track access */
+			if (!this->ignore_rail_owner && GetTileOwner(this->new_tile) != this->veh_owner) {
+				this->err = ErrorCode::Owner;
+				return false;
+			}
 		}
 
-		/* rail transport is possible only on tiles with the same owner as vehicle */
-		if (IsRailTT() && GetTileOwner(this->new_tile) != this->veh_owner) {
-			/* different owner */
-			this->err = ErrorCode::NoWay;
-			return false;
+		/* rail transport is possible on own tiles or on tiles leased by their owner */
+		if constexpr (Ttr_type_ == TransportType::Rail) {
+			if (!this->ignore_rail_owner) {
+				const Owner tile_owner = GetTileOwner(this->new_tile);
+				const bool can_use = this->veh != nullptr ?
+						TrainCanUseLeasedRailTile(static_cast<const Train *>(this->veh), tile_owner, this->old_tile) :
+						CanCompanyUseRailTile(tile_owner, this->veh_owner);
+				if (!can_use) {
+					/* different owner without access or without a passed checkpoint */
+					this->err = ErrorCode::NoWay;
+					return false;
+				}
+			}
 		}
 
 		/* rail transport is possible only on compatible rail types */

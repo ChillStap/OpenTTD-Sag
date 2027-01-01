@@ -712,9 +712,10 @@ NetworkRecvStatus ServerNetworkGameSocketHandler::SendCommand(const CommandPacke
  * @param self_send Whether we did send the message.
  * @param msg The actual message.
  * @param data Arbitrary extra data.
+ * @param sender_company Company identity of the sender.
  * @return The new state the network.
  */
-NetworkRecvStatus ServerNetworkGameSocketHandler::SendChat(NetworkAction action, ClientID client_id, bool self_send, std::string_view msg, int64_t data)
+NetworkRecvStatus ServerNetworkGameSocketHandler::SendChat(NetworkAction action, ClientID client_id, bool self_send, std::string_view msg, int64_t data, CompanyID sender_company)
 {
 	Debug(Facility::Net, Severity::Trace3, "client[{}] SendChat(): action={}, client_id={}, self_send={}", this->client_id, action, client_id, self_send);
 
@@ -727,6 +728,7 @@ NetworkRecvStatus ServerNetworkGameSocketHandler::SendChat(NetworkAction action,
 	p->Send_bool  (self_send);
 	p->Send_string(msg);
 	p->Send_uint64(data);
+	p->Send_uint8 (sender_company.base());
 
 	this->SendPacket(std::move(p));
 	return NetworkRecvStatus::Okay;
@@ -1142,14 +1144,32 @@ NetworkRecvStatus ServerNetworkGameSocketHandler::ReceiveClientCommand(Packet &p
 
 	/**
 	 * Only Commands::CompanyControl is always allowed, for the rest, playas needs
-	 * to match the company in the packet. If it doesn't, the client has done
-	 * something pretty naughty (or a bug), and will be kicked
+	 * to match the company in the packet, or control that company through shares.
+	 * A valid company that is no longer controlled is rejected without kicking,
+	 * because control may have been lost while the command was in transit.
 	 */
 	CompanyCtrlAction cca = cp.cmd == Commands::CompanyControl ? std::get<0>(EndianBufferReader::ToValue<CommandTraits<Commands::CompanyControl>::Args>(cp.data)) : CompanyCtrlAction::New;
-	if (!(cp.cmd == Commands::CompanyControl && cca == CompanyCtrlAction::New && ci->client_playas == COMPANY_NEW_COMPANY) && ci->client_playas != cp.company) {
-		IConsolePrint(CC_WARNING, "Kicking client #{} (IP: {}) due to calling a command as another company {}.",
-		               ci->client_playas + 1, this->GetClientIP(), cp.company + 1);
-		return this->SendError(NetworkErrorCode::CompanyMismatch);
+	const bool allow_new_company = cp.cmd == Commands::CompanyControl && cca == CompanyCtrlAction::New && ci->client_playas == COMPANY_NEW_COMPANY;
+	auto company_label = [](CompanyID company) -> std::string {
+		if (Company::IsValidID(company)) return fmt::format("#{}", company + 1);
+		if (company == COMPANY_SPECTATOR) return "spectator";
+		return "invalid";
+	};
+	switch (NetworkCheckCommandAccess(ci->client_playas, cp.company, allow_new_company)) {
+		case CommandAccessResult::Allowed:
+			break;
+
+		case CommandAccessResult::Rejected:
+			IConsolePrint(CC_WARNING, "Rejecting command from client #{} (IP: {}) of company {} due to calling a command as company {}.",
+			               ci->client_id, this->GetClientIP(), company_label(ci->client_playas), company_label(cp.company));
+			Debug(Facility::Net, Severity::Error, "Rejecting command from client #{} (IP: {}) of company {} due to calling a command as company {}.",
+			      ci->client_id, this->GetClientIP(), company_label(ci->client_playas), company_label(cp.company));
+			return NetworkRecvStatus::Okay;
+
+		case CommandAccessResult::Kicked:
+			IConsolePrint(CC_WARNING, "Kicking client #{} (IP: {}) of company {} due to calling a command as company {}.",
+			               ci->client_id, this->GetClientIP(), company_label(ci->client_playas), company_label(cp.company));
+			return this->SendError(NetworkErrorCode::CompanyMismatch);
 	}
 
 	if (cp.cmd == Commands::CompanyControl) {
@@ -1303,10 +1323,14 @@ NetworkRecvStatus ServerNetworkGameSocketHandler::ReceiveClientAck(Packet &p)
  * @param from_id The origin of the message.
  * @param data Arbitrary data.
  * @param from_admin Whether the origin is an admin or not.
+ * @param sender_company Optional company identity of the sender.
  */
-void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType desttype, int dest, std::string_view msg, ClientID from_id, int64_t data, bool from_admin)
+void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType desttype, int dest, std::string_view msg, ClientID from_id, int64_t data, bool from_admin, CompanyID sender_company_param)
 {
 	const NetworkClientInfo *ci, *ci_own, *ci_to;
+	const NetworkClientInfo *sender_ci = NetworkClientInfo::GetByClientID(from_id);
+	const CompanyID sender_company = NetworkResolveChatSenderCompany(sender_ci, sender_company_param);
+	const std::string sender_name = NetworkGetChatSenderName(sender_ci, sender_company);
 
 	switch (desttype) {
 		case NetworkChatDestinationType::Client:
@@ -1315,7 +1339,7 @@ void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType dest
 				ci = NetworkClientInfo::GetByClientID(from_id);
 				/* Display the text locally, and that is it */
 				if (ci != nullptr) {
-					NetworkTextMessage(action, GetDrawStringCompanyColour(ci->client_playas), false, ci->client_name, msg, data);
+					NetworkTextMessage(action, GetDrawStringCompanyColour(sender_company), false, sender_name, msg, data);
 
 					if (_settings_client.network.server_admin_chat) {
 						NetworkAdminChat(action, desttype, from_id, msg, data, from_admin);
@@ -1325,7 +1349,7 @@ void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType dest
 				/* Else find the client to send the message to */
 				for (NetworkClientSocket *cs : NetworkClientSocket::Iterate()) {
 					if (cs->client_id == (ClientID)dest && cs->status >= ServerNetworkGameSocketHandler::ClientStatus::Authorized) {
-						cs->SendChat(action, from_id, false, msg, data);
+						cs->SendChat(action, from_id, false, msg, data, sender_company);
 						break;
 					}
 				}
@@ -1337,12 +1361,12 @@ void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType dest
 					ci = NetworkClientInfo::GetByClientID(from_id);
 					ci_to = NetworkClientInfo::GetByClientID((ClientID)dest);
 					if (ci != nullptr && ci_to != nullptr) {
-						NetworkTextMessage(action, GetDrawStringCompanyColour(ci->client_playas), true, ci_to->client_name, msg, data);
+						NetworkTextMessage(action, GetDrawStringCompanyColour(sender_company), true, ci_to->client_name, msg, data);
 					}
 				} else {
 					for (NetworkClientSocket *cs : NetworkClientSocket::Iterate()) {
 						if (cs->client_id == from_id && cs->status >= ServerNetworkGameSocketHandler::ClientStatus::Authorized) {
-							cs->SendChat(action, (ClientID)dest, true, msg, data);
+							cs->SendChat(action, (ClientID)dest, true, msg, data, sender_company);
 							break;
 						}
 					}
@@ -1357,7 +1381,7 @@ void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType dest
 			for (NetworkClientSocket *cs : NetworkClientSocket::Iterate()) {
 				ci = cs->GetInfo();
 				if (ci != nullptr && ci->client_playas == (CompanyID)dest && cs->status >= ServerNetworkGameSocketHandler::ClientStatus::Authorized) {
-					cs->SendChat(action, from_id, false, msg, data);
+					cs->SendChat(action, from_id, false, msg, data, sender_company);
 					if (cs->client_id == from_id) show_local = false;
 					ci_to = ci; // Remember a client that is in the company for company-name
 				}
@@ -1371,7 +1395,7 @@ void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType dest
 			ci = NetworkClientInfo::GetByClientID(from_id);
 			ci_own = NetworkClientInfo::GetByClientID(ClientID::Server);
 			if (ci != nullptr && ci_own != nullptr && ci_own->client_playas == dest) {
-				NetworkTextMessage(action, GetDrawStringCompanyColour(ci->client_playas), false, ci->client_name, msg, data);
+				NetworkTextMessage(action, GetDrawStringCompanyColour(sender_company), false, sender_name, msg, data);
 				if (from_id == ClientID::Server) show_local = false;
 				ci_to = ci_own;
 			}
@@ -1384,11 +1408,11 @@ void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType dest
 				if (from_id == ClientID::Server) {
 					StringID str = Company::IsValidID(ci_to->client_playas) ? STR_COMPANY_NAME : STR_NETWORK_SPECTATORS;
 					std::string name = GetString(str, ci_to->client_playas);
-					NetworkTextMessage(action, GetDrawStringCompanyColour(ci_own->client_playas), true, name, msg, data);
+					NetworkTextMessage(action, GetDrawStringCompanyColour(sender_company), true, name, msg, data);
 				} else {
 					for (NetworkClientSocket *cs : NetworkClientSocket::Iterate()) {
 						if (cs->client_id == from_id && cs->status >= ServerNetworkGameSocketHandler::ClientStatus::Authorized) {
-							cs->SendChat(action, ci_to->client_id, true, msg, data);
+							cs->SendChat(action, ci_to->client_id, true, msg, data, sender_company);
 						}
 					}
 				}
@@ -1401,14 +1425,14 @@ void NetworkServerSendChat(NetworkAction action, NetworkChatDestinationType dest
 
 		case NetworkChatDestinationType::Broadcast:
 			for (NetworkClientSocket *cs : NetworkClientSocket::Iterate()) {
-				if (cs->status >= ServerNetworkGameSocketHandler::ClientStatus::Authorized) cs->SendChat(action, from_id, false, msg, data);
+				if (cs->status >= ServerNetworkGameSocketHandler::ClientStatus::Authorized) cs->SendChat(action, from_id, false, msg, data, sender_company);
 			}
 
 			NetworkAdminChat(action, desttype, from_id, msg, data, from_admin);
 
 			ci = NetworkClientInfo::GetByClientID(from_id);
 			if (ci != nullptr) {
-				NetworkTextMessage(action, GetDrawStringCompanyColour(ci->client_playas), false, ci->client_name, msg, data);
+				NetworkTextMessage(action, GetDrawStringCompanyColour(sender_company), false, sender_name, msg, data);
 			}
 			break;
 	}
@@ -1444,13 +1468,15 @@ NetworkRecvStatus ServerNetworkGameSocketHandler::ReceiveClientChat(Packet &p)
 
 	std::string msg = p.Recv_string(NETWORK_CHAT_LENGTH);
 	int64_t data = p.Recv_uint64();
+	CompanyID sender_company = (CompanyID)p.Recv_uint8();
 
 	NetworkClientInfo *ci = this->GetInfo();
+	if (ci == nullptr) return this->SendError(NetworkErrorCode::NotExpected);
 	switch (action) {
 		case NetworkAction::ChatBroadcast:
 		case NetworkAction::ChatClient:
 		case NetworkAction::ChatTeam:
-			NetworkServerSendChat(action, desttype, dest, msg, this->client_id, data);
+			NetworkServerSendChat(action, desttype, dest, msg, this->client_id, data, false, sender_company);
 			break;
 		default:
 			IConsolePrint(CC_WARNING, "Kicking client #{} (IP: {}) due to unknown chact action.", ci->client_id, this->GetClientIP());
